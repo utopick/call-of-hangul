@@ -12,7 +12,7 @@ The whole game is `index.html`: HTML, CSS, JavaScript and data, no build, no dep
 | `script#keys` | keycap atlas: `{img, w, h, keys: {lang: {code: {"light-up": [x, y, w, h], …}}}}` |
 | last `<script>` | the game |
 
-The game script, in order: Hangul composition, the Japanese romaji and Latin typing engines, the matcher (units with alternative spellings, lazy completion), keyboard maps, word bank and custom words, profiles (IndexedDB), castle themes, monster drawings (used only if a sheet is missing), the sprite renderer, then versus (connection, pressure, the rival's wall along the top, spawn puffs and its screens), then game logic, screens, keyboard, audio and voice.
+The game script, in order: Hangul composition, the Japanese romaji and Latin typing engines, the matcher (units with alternative spellings, lazy completion), keyboard maps, word bank and custom words, profiles (IndexedDB), castle themes, monster drawings (used only if a sheet is missing), the sprite renderer, then versus (connection, pressure, its screens) and the enemy wall along the top with its gates (`topTh`, `drawTopWall`, `vsEmerge`: used in every battle, not only versus), then game logic, screens, keyboard, audio and voice.
 
 Test hook: `window.COH` (game state, typing engine, `newRun`, `startWave`, …).
 

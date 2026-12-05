@@ -35,7 +35,7 @@ Funciona en móviles, tabletas y ordenadores. En el móvil se escribe con el tec
 
 ## La batalla
 
-Los monstruos corren desde el fondo del campo hacia tu muralla, cada uno con un estandarte con una palabra. La línea pequeña es el significado; la grande, lo que escribes.
+Los monstruos salen por las puertas del castillo enemigo, arriba del campo, y corren hacia tu muralla, cada uno con un estandarte con una palabra. El castillo enemigo es el del idioma que escribes (el tuyo, abajo, es el del idioma que lees); en un duelo es el de tu rival. La línea pequeña es el significado; la grande, lo que escribes.
 
 - **Elige objetivo escribiendo.** La primera tecla fija al monstruo más cercano cuya palabra empieza por ella. Unos corchetes dorados marcan el objetivo y tus arqueros apuntan a él.
 - **Cada tecla correcta** dispara una flecha. **Una tecla equivocada** rompe la racha y hace parpadear en rojo al objetivo. **Retroceso** o **Esc** lo sueltan.
@@ -60,7 +60,7 @@ Dos jugadores, dos dispositivos, dos castillos. Cada uno defiende el suyo en sus
 
 - **Presión** 🔥. Cada monstruo que derrotas sube la presión de tu rival, y los suyos suben la tuya. Con presión, los monstruos llegan más rápido y corren más a la vez; un resplandor rojo arriba del campo lo indica. Las palabras largas, los jefes, las palabras sin fallos y las rachas de 10 o más empujan más. La presión baja poco a poco sola.
 - **Con la presión al máximo** llega un monstruo extra, teñido de rojo y con el nombre del rival, a la muralla del que está bajo presión.
-- **La muralla de tu rival** cruza la parte de arriba del campo, con el estilo de su castillo. Tus monstruos salen de ella en una nube de humo, y se agrieta cuando el castillo de tu rival recibe golpes. La placa muestra su nombre, cuántos monstruos ha derrotado ☠, su muralla (barra verde) y su presión (barra naranja). La barra superior muestra tu presión 🔥 y tus bajas ☠.
+- **La muralla de tu rival** cruza la parte de arriba del campo, con el estilo de su castillo. Los monstruos salen por sus puertas, y se agrieta cuando el castillo de tu rival recibe golpes. La placa muestra su nombre, cuántos monstruos ha derrotado ☠, su muralla (barra verde) y su presión (barra naranja). La barra superior muestra tu presión 🔥 y tus bajas ☠.
 - El duelo no tiene oleadas ni mercado: el nivel sube cada 40 segundos, con un jefe cada cuatro niveles. **Gana la última muralla en pie.** Las flechas de fuego (**Intro**) y la congelación (**Tab**) funcionan como siempre.
 - **Esc** o ⏸ no pausan el duelo (tu rival sigue jugando): abren un menú desde el que puedes irte, y eso cuenta como derrota.
 - Al terminar, **Rematch** empieza otro duelo cuando lo pulsan los dos.

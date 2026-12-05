@@ -35,7 +35,7 @@ The game works on phones, tablets and computers. On a phone you type on the scre
 
 ## Battle
 
-Monsters run from the far end of the field toward your wall, each holding a war banner with a word. The small line on the banner is the meaning; the big line is what you type.
+Monsters march out of the gates of the enemy castle across the top of the field and run toward your wall, each holding a war banner with a word. The enemy castle is the one of the language you type (your own castle, at the bottom, is the one of the language you read); in versus it is your rival's. The small line on the banner is the meaning; the big line is what you type.
 
 - **Pick a target by typing.** Your first key locks onto the closest monster whose word starts with that key. Gold corner brackets mark the target, and your archers aim at it.
 - **Every correct key** fires an arrow. **A wrong key** breaks your streak and makes the target flash red. **Backspace** or **Esc** lets go of the target.
@@ -60,7 +60,7 @@ Two players, two devices, two castles. Each of you defends your own castle in yo
 
 - **Pressure** 🔥. Every monster you defeat raises your rival's pressure, and theirs raises yours. Under pressure, monsters come faster and more of them run at once; a red glow at the top of the field shows it. Long words, bosses, words typed without a mistake and streaks of 10 or more push harder. Pressure fades slowly by itself.
 - **Full pressure** sends an extra monster, tinted red and marked with the rival's name, at the wall of the player under pressure.
-- **Your rival's wall** runs across the top of the field, drawn in their castle's style. Your monsters step out of it in a puff of smoke, and it cracks as your rival's castle takes hits. The plaque on it shows their name, how many monsters they defeated ☠, their wall (green bar) and their pressure (orange bar). The HUD shows your own pressure 🔥 and your kills ☠.
+- **Your rival's wall** runs across the top of the field, drawn in their castle's style. Monsters march out of its gates, and it cracks as your rival's castle takes hits. The plaque on it shows their name, how many monsters they defeated ☠, their wall (green bar) and their pressure (orange bar). The HUD shows your own pressure 🔥 and your kills ☠.
 - The match has no waves and no market: the level climbs every 40 seconds, with a boss every fourth level. **The last wall standing wins.** Fire arrows (**Enter**) and the freeze (**Tab**) work as usual.
 - **Esc** or ⏸ does not pause a match (your rival keeps playing): it opens a menu where you can leave, which counts as a defeat.
 - After a match, **Rematch** starts a new one when both players press it.
