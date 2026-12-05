@@ -9,7 +9,7 @@ The whole game is `index.html`: HTML, CSS, JavaScript and data, no build, no dep
 | `<style>` | all styles: base, menus, the pixel UI, keycap sprites |
 | `script#words` | the word list: `#topic` lines, then `한국어\|English\|Español\|日本語(よみ)` per entry. Notes in `[brackets]` are shown, not typed |
 | `script#art` | the scenery, one atlas per castle (`ko`, `es`, `en`, `ja`): `{img, fr: {name: [x, y, w, h, anchorX, anchorY]}}`: archers, props, tiles, wall, tower, banner, poofs, `gate_0`…`gate_2` |
-| `script#monsters` | the monsters, per castle: `{img, fr, list: [{id, role, name, n, fps, size, w}]}` (frames named `<id>_<n>`) |
+| `script#monsters` | the monsters, per castle: `{img, fr, list: [{id, role, name, n, fps, size, w, a: {idle\|hit\|die: {n, fps}}}]}` (run frames named `<id>_<n>`, the others `<id>.<animation>_<n>`) |
 | `script#emblem` | the title logo as a PNG data URL |
 | `script#keys` | keycap atlas: `{img, w, h, keys: {lang: {code: {"light-up": [x, y, w, h], …}}}}` |
 | last `<script>` | the game |
@@ -43,9 +43,9 @@ Sources live in the repo; the packed copies live in `index.html`.
 - **Castle sheets**: `art-src/<castle>/sheet-a-units.png` and `sheet-b-boss-and-castle.png` (folders `joseon`, `spanish-castillo`, `english-coastal-fortress`, `japanese-castle`). 1536 × 1024, 6 × 4 cells of 256 px on magenta #FF00FF. Sheet A rows: basic, fast, heavy, spirit (6 frames each). Sheet B: boss (6 frames); archer idle/nock/draw/release, arrow, banner; tower, wall segment, 2 trees, rock, bush; grass tile, path tile, 4 poof frames.
 - **Gates**: `art-src/gates/<castle>.png` (`ko es en ja`), three gate states side by side on magenta: open, half open, closed. Packed at a quarter size, 48 colours a frame. The doorway of each (where monsters show while walking out) is `GATE_HOLE` in the game script; measure it again if a gate is redrawn.
 - **Emblem**: `art-src/emblem.png`, the title logo (transparent PNG), packed 160 px high into `script#emblem`.
-- **Monsters**: `art-src/monsters.json` lists every monster: `castle`, `role` (`dokkaebi` runner, `ghost` spirit, `tiger` fast, `reaper` heavy, `boss`), `frames` as `[sheet, column, row]` cells of any PNG under `art-src/`, `fps`, `size` and `weight` (how often, 0 = never), plus each sheet's grid (`cell`, `offset`) and `pixel` size (source pixels per game pixel: 3 for the castle sheets). The game picks among a castle's monsters of a role by weight; every castle needs at least one appearing monster per role. Edit it with the **monster editor** (below) or by hand.
+- **Monsters**: `art-src/monsters.json` lists every monster: `castle`, `role` (`dokkaebi` runner, `ghost` spirit, `tiger` fast, `reaper` heavy, `boss`), `frames` as `[sheet, column, row]` cells of any PNG under `art-src/`, `fps`, `size` and `weight` (how often, 0 = never), and optional extra animations in `anims` (`idle` standing still, `hit` once per arrow, `die` once while falling; each `{frames, fps}`), plus each sheet's grid (`cell`, `offset`) and `pixel` size (source pixels per game pixel: 3 for the castle sheets). The game picks among a castle's monsters of a role by weight; every castle needs at least one appearing monster per role. Edit it with the **monster editor** (below) or by hand.
 
-`python3 tools/pack_sheets.py art-src` rewrites `script#art`, `script#monsters` and `script#emblem` (full colour; `--small` packs 256-colour scenery atlases at a third of the size). Monsters are packed with an integer-only recipe (`pack_monster`: key magenta, crop all frames to their common box, average `pixel` × `pixel` blocks, alpha cut at 120) that `editor.html` repeats in JavaScript, so both give the same pixels.
+`python3 tools/pack_sheets.py art-src` rewrites `script#art`, `script#monsters` and `script#emblem` (full colour; `--small` packs 256-colour scenery atlases at a third of the size). Monsters are packed with an integer-only recipe (`pack_monster`: key magenta, crop all frames of every animation to their common box, so the feet stay put, average `pixel` × `pixel` blocks, alpha cut at 120) that `editor.html` repeats in JavaScript, so both give the same pixels.
 
 ### The monster editor
 
@@ -53,6 +53,7 @@ Sources live in the repo; the packed copies live in `index.html`.
 
 - The castle tabs list that castle's monsters by role; **+ New**, **Duplicate** and **Delete** add or remove them.
 - Pick a sheet, set its grid (cell size, offset) and pixel size, and click cells to add frames: Shift-click takes the rest of the row, Alt-click removes a cell. **Import sheet…** adds your own PNG (magenta or transparent background), saved into `art-src/custom/`.
+- **Animations**: every monster has Run (its walk, a loop); **+ Idle**, **+ Hit** and **+ Die** add the others, each with its own frames (from any sheet) and speed. The sheet and the frame strip edit the animation selected. Without an animation, the game uses Run (and fades a falling monster out).
 - The right side sets the name, role, speed, size and how often, with a preview on the castle's grass next to the castle's own monster for that role.
 - **Save** (⌘S) writes `monsters.json` and packs `script#monsters` into `index.html`; **Try in game** opens `index.html?monster=<id>`, where every enemy of that castle is that monster.
 

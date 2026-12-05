@@ -1249,6 +1249,11 @@ for (const th in MONS) {
 /** ?monster=<id> (from editor.html): that monster takes every spawn in its castle, and the game opens on that castle. */
 const TEST_MON = new URLSearchParams(location.search).get("monster");
 const testCastle = () => (TEST_MON ? Object.keys(MSHEET).find((th) => MSHEET[th].list.some((m) => m.id === TEST_MON)) : null);
+/** A monster with a die animation stays on the field until it has played it (called while it is dying). */
+function dieHold(e) {
+  if (e.dieT0 != null || !e.mon || !e.mon.a || !e.mon.a.die || !(MSHEET[e.th] && MSHEET[e.th].ok)) return;
+  e.dieT0 = G.t; e.dieT = Math.max(e.dieT, e.mon.a.die.n / e.mon.a.die.fps + 0.08);
+}
 /** One of the castle's monsters for this role, by weight. null: the castle sheet's own frames. */
 function pickMon(th, role) {
   const m = MSHEET[th];
@@ -1398,8 +1403,13 @@ function drawEnemy(e) {
   const run = e.type !== "ghost" && !e.dying && !(G.freeze > 0) && !G.practice, mon = e.mon;
   const ms = mon && MSHEET[e.th] && MSHEET[e.th].ok ? MSHEET[e.th] : null, sh = ms || sheet(e.th);
   const s = persp(e) * SC * (e.type === "boss" ? 1.45 : 1) * (ms ? mon.size : 1);
-  const fps = e.type === "ghost" || run ? (ms ? mon.fps : e.type === "ghost" ? 7 : 12) : 4;
-  const fi = Math.floor(e.t * fps + e.ph * 3) % (ms ? mon.n : 6), name = ms ? `${mon.id}_${fi}` : `${e.type}_${fi}`, f = sh && sh.fr[name];
+  let fps = e.type === "ghost" || run ? (ms ? mon.fps : e.type === "ghost" ? 7 : 12) : 4, fi = Math.floor(e.t * fps + e.ph * 3) % (ms ? mon.n : 6), name = ms ? `${mon.id}_${fi}` : `${e.type}_${fi}`;
+  // a monster's own animations, when it has them: die (once, while falling), hit (once, after an arrow), idle (standing still)
+  const A = ms && mon.a, once = (k, t) => `${mon.id}.${k}_${Math.min(A[k].n - 1, Math.floor(t * A[k].fps))}`;
+  if (A && A.die && e.dying && e.dieT0 != null) name = once("die", G.t - e.dieT0);
+  else if (A && A.hit && !e.dying && e.hitT != null && G.t - e.hitT < A.hit.n / A.hit.fps) name = once("hit", G.t - e.hitT);
+  else if (A && A.idle && !run && e.type !== "ghost") name = `${mon.id}.idle_${Math.floor(e.t * A.idle.fps + e.ph * 3) % A.idle.n}`;
+  const f = sh && sh.fr[name];
   if (!f) { // no sheet: the drawn version
     ctx.save(); ctx.translate(e.x, e.y); ctx.scale(s * 1.8, s * 1.8); legK = run ? Math.sin(e.t * 9 + e.ph) : 0; drawBody(e, 10); ctx.restore();
     e.r = 18 * s; return;
@@ -1408,7 +1418,7 @@ function drawEnemy(e) {
   e.r = h / 2;
   const feet = e.y + h / 2;
   if (e.type !== "ghost") { ctx.fillStyle = "rgba(0,0,0,.26)"; ctx.beginPath(); ctx.ellipse(e.x, feet - 2 * s, w * 0.34, 5 * s, 0, 0, 7); ctx.fill(); }
-  ctx.globalAlpha = (e.dying ? 0.55 : e.type === "ghost" ? 0.92 : 1) * (e.pf ? clamp(e.t / 0.12, 0, 1) : 1);
+  ctx.globalAlpha = (e.dying ? (e.dieT0 != null ? 1 : 0.55) : e.type === "ghost" ? 0.92 : 1) * (e.pf ? clamp(e.t / 0.12, 0, 1) : 1);
   const v = e.flash > 0 ? tintFrame(sh, name, "#ff4a3a", 0.6) : G.freeze > 0 && !e.dying ? tintFrame(sh, name, "#9fd0ff", 0.45) : e.sent ? tintFrame(sh, name, "#ff3a2a", 0.3) : null;
   const x = e.x - f[4] * s, y = feet - hover - f[5] * s;
   if (v) ctx.drawImage(v, x, y, w, h); else ctx.drawImage(sh.im, f[0], f[1], f[2], f[3], x, y, w, h);
@@ -2079,7 +2089,7 @@ function updatePractice(dt) {
     e.t += dt;
     if (e.flash > 0) e.flash -= dt;
     e.x = W / 2; e.y = b.ey; e.r = e.type === "boss" ? b.r * 1.1 : b.r;
-    if (e.dying) { e.dieT -= dt; if (e.dieT <= 0 && !e.gone) { e.gone = true; boom(e.x, e.y, e.col, 34); } }
+    if (e.dying) { dieHold(e); e.dieT -= dt; if (e.dieT <= 0 && !e.gone) { e.gone = true; boom(e.x, e.y, e.col, 34); } }
   }
   G.enemies = G.enemies.filter((e) => !e.gone);
   if (!G.enemies.some((e) => !e.dying) && (G.practiceNext -= dt) <= 0) spawnPractice();
@@ -2203,7 +2213,7 @@ function update(dt) {
     if (s.t >= s.dur && !s.hit) {
       s.hit = true;
       const e = s.e;
-      if (!s.fire && !e.gone) { if (!e.dying && !G.practice) e.y = Math.max(yTop(50), e.y - (e.type === "boss" ? 1.5 : 5)); sparks(e.x, e.y, "#f2c14e", 5); }
+      if (!s.fire && !e.gone) { if (!e.dying && !G.practice) e.y = Math.max(yTop(50), e.y - (e.type === "boss" ? 1.5 : 5)); sparks(e.x, e.y, "#f2c14e", 5); if (!e.dying) e.hitT = G.t; }
     }
   }
   G.shots = G.shots.filter((s) => !s.hit);
@@ -2225,6 +2235,7 @@ function update(dt) {
     e.t += dt;
     if (e.flash > 0) e.flash -= dt;
     if (e.dying) {
+      dieHold(e);
       e.dieT -= dt;
       if (e.dieT <= 0 && !e.gone) { e.gone = true; boom(e.x, e.y, e.type === "boss" ? "#ff8a4c" : e.col, e.type === "boss" ? 60 : 24); }
       continue;

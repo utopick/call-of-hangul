@@ -11,7 +11,7 @@ Gates: SHEETS_DIR/gates/<castle>.png holds three gate states side by side on mag
 closed), packed as gate_0, gate_1, gate_2. SHEETS_DIR/emblem.png, the title logo, goes into script#emblem.
 
 Monsters are data: art-src/monsters.json lists each one (castle, role, frames as [sheet, column, row]
-cells of any PNG under SHEETS_DIR, fps, size, weight) and each sheet's grid and pixel size. editor.html
+cells of any PNG under SHEETS_DIR, fps, size, weight, and optional extra animations in "anims": idle, hit, die) and each sheet's grid and pixel size. editor.html
 edits it and packs the monsters itself, with the same recipe as pack_monster() below, so the two agree
 pixel for pixel. Without monsters.json, the castles' own unit rows are used.
 
@@ -168,49 +168,90 @@ def shrink_px(w, h, px, k):
     return ow, oh, out
 
 
+ANIMS = ("run", "idle", "hit", "die")  # run: walking; idle: standing (frozen, practice); hit: an arrow struck; die: falling
+
+
+def vet_frames(fr):
+    return isinstance(fr, list) and fr and all(isinstance(f, list) and len(f) == 3 and isinstance(f[0], str) and ".." not in f[0] and isinstance(f[1], int) and isinstance(f[2], int) for f in fr)
+
+
+def anims_of(m):
+    """[(animation, frames, fps)]: "run" is the monster's own frames and fps; the others are optional, in m["anims"]."""
+    out = [("run", m["frames"], m.get("fps", 12))]
+    extra = m.get("anims") if isinstance(m.get("anims"), dict) else {}
+    for a in ANIMS[1:]:
+        x = extra.get(a)
+        if isinstance(x, dict) and vet_frames(x.get("frames")):
+            out.append((a, x["frames"], x.get("fps", 12)))
+    return out
+
+
+def frame_name(mid, anim, i):
+    return f"{mid}_{i}" if anim == "run" else f"{mid}.{anim}_{i}"
+
+
+def cell_px(src, data, sheet, col, row, cache):
+    """One grid cell of a sheet, keyed: (w, h, RGBA bytes), or None when the sheet is missing."""
+    if sheet not in cache:
+        path = src / sheet
+        cache[sheet] = rgba_bytes(Image.open(path)) if path.exists() else None
+        if cache[sheet] is None: print("  missing sheet", sheet)
+    got = cache[sheet]
+    if not got: return None
+    cfg = data.get("sheets", {}).get(sheet, {})
+    cw, ch = cfg.get("cell", [CELL, CELL]); ox, oy = cfg.get("offset", [0, 0])
+    W, H, PX = got
+    x0, y0 = ox + col * cw, oy + row * ch
+    px = bytearray(cw * ch * 4)
+    for y in range(ch):
+        sy = y0 + y
+        if 0 <= sy < H:
+            for x in range(cw):
+                sx = x0 + x
+                if 0 <= sx < W:
+                    i, o = (sy * W + sx) * 4, (y * cw + x) * 4
+                    px[o:o + 4] = PX[i:i + 4]
+    key_px(cw, ch, px)
+    return cw, ch, px
+
+
+def crop_px(w, h, px, x0, y0, bw, bh):
+    """A bw x bh box of an image; where the box leaves the image, transparent."""
+    out = bytearray(bw * bh * 4)
+    for y in range(bh):
+        sy = y0 + y
+        if not 0 <= sy < h: continue
+        a, b = max(0, x0), min(w, x0 + bw)
+        if a < b:
+            out[(y * bw + a - x0) * 4:(y * bw + b - x0) * 4] = px[(sy * w + a) * 4:(sy * w + b) * 4]
+    return out
+
+
 def pack_monster(src, data, m, pk, cache):
-    """A monster's frames: each grid cell keyed, all cropped to their common box (feet stay put), shrunk by the sheet's pixel size."""
-    frames = []
-    for sheet, col, row in m["frames"]:
-        if sheet not in cache:
-            path = src / sheet
-            cache[sheet] = rgba_bytes(Image.open(path)) if path.exists() else None
-            if cache[sheet] is None: print("  missing sheet", sheet)
-        got = cache[sheet]
-        if not got: return False
-        cfg = data.get("sheets", {}).get(sheet, {})
-        cw, ch = cfg.get("cell", [CELL, CELL]); ox, oy = cfg.get("offset", [0, 0])
-        W, H, PX = got
-        x0, y0 = ox + col * cw, oy + row * ch
-        px = bytearray(cw * ch * 4)
-        for y in range(ch):
-            sy = y0 + y
-            if 0 <= sy < H:
-                for x in range(cw):
-                    sx = x0 + x
-                    if 0 <= sx < W:
-                        i, o = (sy * W + sx) * 4, (y * cw + x) * 4
-                        px[o:o + 4] = PX[i:i + 4]
-        key_px(cw, ch, px)
-        frames.append(px)
-    boxes = [b for b in (bbox_px(cw, ch, f) for f in frames) if b]
-    if not boxes: return False
+    """All of a monster's frames, every animation: each grid cell keyed, all cropped to one common box (the feet stay
+    put across frames and animations), shrunk by the pixel size of the run's first sheet. editor.html does the same."""
+    cells = []
+    for anim, frames, _ in anims_of(m):
+        for i, (sheet, col, row) in enumerate(frames):
+            c = cell_px(src, data, sheet, col, row, cache)
+            if c is None: return None
+            cells.append((anim, i) + c)
+    boxes = [b for b in (bbox_px(w, h, px) for _, _, w, h, px in cells) if b]
+    if not boxes: return None
     bx0, by0, bx1, by1 = min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
     bw, bh = bx1 - bx0, by1 - by0
     k = max(1, int(data.get("sheets", {}).get(m["frames"][0][0], {}).get("pixel", 3)))
-    for f, px in enumerate(frames):
-        crop = bytearray(bw * bh * 4)
-        for y in range(bh):
-            i = ((by0 + y) * cw + bx0) * 4
-            crop[y * bw * 4:(y + 1) * bw * 4] = px[i:i + bw * 4]
-        ow, oh, out = shrink_px(bw, bh, crop, k)
-        pk.add(f"{m['id']}_{f}", Image.frombytes("RGBA", (ow, oh), bytes(out)), ow // 2, oh - 1)
+    for anim, i, w, h, px in cells:
+        ow, oh, out = shrink_px(bw, bh, crop_px(w, h, px, bx0, by0, bw, bh), k)
+        pk.add(frame_name(m["id"], anim, i), Image.frombytes("RGBA", (ow, oh), bytes(out)), ow // 2, oh - 1)
     return True
 
 
 def vet_monster(m):
-    ok = isinstance(m, dict) and isinstance(m.get("id"), str) and m.get("castle") in CASTLES and m.get("role") in ROLES and isinstance(m.get("frames"), list) and m["frames"]
-    return ok and all(isinstance(f, list) and len(f) == 3 and isinstance(f[0], str) and ".." not in f[0] for f in m["frames"])
+    return isinstance(m, dict) and isinstance(m.get("id"), str) and m.get("castle") in CASTLES and m.get("role") in ROLES and vet_frames(m.get("frames"))
+
+
+fps_ = lambda v: max(1, min(30, float(v)))
 
 
 def encode(atlas):
@@ -246,8 +287,11 @@ def pack_monsters(src):
         for m in data.get("monsters", []):
             if not vet_monster(m) or m["castle"] != th: continue
             if pack_monster(src, data, m, pk, cache):
-                lst.append({"id": m["id"], "role": m["role"], "name": str(m.get("name", ""))[:40], "n": len(m["frames"]),
-                            "fps": max(1, min(30, float(m.get("fps", 12)))), "size": max(0.25, min(4, float(m.get("size", 1)))), "w": max(0, min(10, float(m.get("weight", 1))))})
+                e = {"id": m["id"], "role": m["role"], "name": str(m.get("name", ""))[:40], "n": len(m["frames"]),
+                     "fps": fps_(m.get("fps", 12)), "size": max(0.25, min(4, float(m.get("size", 1)))), "w": max(0, min(10, float(m.get("weight", 1))))}
+                extra = {a: {"n": len(fr), "fps": fps_(f)} for a, fr, f in anims_of(m)[1:]}
+                if extra: e["a"] = extra
+                lst.append(e)
         if lst:
             atlas, placed = pk.build()
             out[th] = {"img": encode(atlas), "fr": placed, "list": lst}

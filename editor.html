@@ -20,6 +20,7 @@ input[type=range]{padding:0;min-height:0}
 button{cursor:pointer}button:hover{border-color:var(--acc)}button.on{border-color:var(--sel);color:var(--sel)}
 button:disabled{opacity:.45;cursor:default}
 .tab{border-radius:6px 6px 0 0}.tab.on{background:#2a2638}
+#anims{gap:4px;margin-bottom:6px}#anims .tab{border-radius:6px;padding:4px 8px;min-height:30px;font-size:13px}
 #status{color:var(--dim);margin-left:auto;white-space:nowrap}
 main{display:grid;grid-template-columns:240px minmax(0,1fr) 330px;min-height:0}
 aside{border-right:1px solid var(--line);overflow:auto;padding:8px}
@@ -83,7 +84,7 @@ kbd{background:#2a2638;border:1px solid var(--line);border-radius:4px;padding:0 
     </div>
     <div class="stage" id="stage"><canvas id="sheet" width="10" height="10"></canvas></div>
     <div>
-      <p class="hint">Click a cell to add it as the next frame. <kbd>Shift</kbd>-click adds it and the rest of its row. <kbd>Alt</kbd>-click removes that cell from the frames. Magenta is see-through.</p>
+      <p class="hint">Click a cell to add it as the next frame of the animation you're editing (right). <kbd>Shift</kbd>-click adds it and the rest of its row. <kbd>Alt</kbd>-click removes that cell from the frames. Magenta is see-through.</p>
       <div class="strip" id="strip"></div>
     </div>
   </section>
@@ -92,7 +93,10 @@ kbd{background:#2a2638;border:1px solid var(--line);border-radius:4px;padding:0 
     <div class="field"><label for="mid">Id</label><input type="text" id="mid" maxlength="40" title="Letters, digits and dashes; used by ?monster= in the game" /></div>
     <div class="field"><label for="mname">Name</label><input type="text" id="mname" maxlength="40" title="Only for you" /></div>
     <div class="field"><label for="mrole">Role</label><select id="mrole" title="What it does in battle"></select></div>
-    <div class="field"><label for="mfps">Speed</label><input type="range" id="mfps" min="1" max="24" step="1" title="Animation frames per second while running" /><output id="ofps"></output></div>
+    <h2>Animations <button id="delanim" title="Remove this animation (the game then uses Run)">Remove</button></h2>
+    <div id="anims" class="tools"></div>
+    <p class="hint" id="animhelp"></p>
+    <div class="field"><label for="mfps">Speed</label><input type="range" id="mfps" min="1" max="24" step="1" title="Frames per second of the animation you're editing" /><output id="ofps"></output></div>
     <div class="field"><label for="msize">Size</label><input type="range" id="msize" min="0.25" max="3" step="0.05" title="Drawn size, next to the castle's own monsters" /><output id="osize"></output></div>
     <div class="field"><label for="mw">How often</label><input type="range" id="mw" min="0" max="5" step="0.5" title="Weight among its role's monsters: 0 never appears" /><output id="ow"></output></div>
     <canvas id="prev" width="320" height="220" title="Right: this monster. Left, faded: the castle's own monster for the role, for size."></canvas>
@@ -107,7 +111,9 @@ const $ = (id) => document.getElementById(id);
 const CASTLES = { ko: "성 Joseon", es: "Castillo", en: "Fort", ja: "城 Japan" };
 const ROLES = { dokkaebi: "Runner", ghost: "Spirit (floats)", tiger: "Fast", reaper: "Heavy (2 words)", boss: "Boss" };
 const CELL = 256;
-let dir = null, data = null, art = null, castle = "ko", cur = null, curSheet = null, hist = [], dirty = false;
+let dir = null, data = null, art = null, castle = "ko", cur = null, curAnim = "run", curSheet = null, hist = [], dirty = false;
+/** The animation being edited: the monster itself for run, else its anims entry (frames and fps). */
+const A = () => (!cur ? null : curAnim === "run" ? cur : cur.anims && cur.anims[curAnim]);
 const SHEETS = {}; // path -> { img, w, h, px: Uint8ClampedArray } (raw RGBA, as Pillow reads it)
 const PENDING = {}; // imported sheets not saved yet: path -> Blob
 const tip = (s) => { const e = $("tip"); e.textContent = s; e.classList.add("on"); clearTimeout(tip.t); tip.t = setTimeout(() => e.classList.remove("on"), 2600); };
@@ -156,21 +162,40 @@ function cellPx(path, col, row) {
   keyPx(cw, ch, px);
   return [cw, ch, px];
 }
-/** A monster's frames as the game will get them: [{w, h, px, ax, ay}], or null when nothing is drawn. Mirrors pack_monster. */
+const ANIMS = { run: "Run", idle: "Idle", hit: "Hit", die: "Die" };
+const ANIM_HELP = { run: "while walking: plays in a loop", idle: "standing still (frozen, practice): loops", hit: "once, each time an arrow strikes", die: "once, as it falls" };
+/** [[animation, frames, fps]]: run is the monster's own frames; the others, if they have frames. Mirrors anims_of(). */
+function animsOf(m) {
+  const out = [["run", m.frames, m.fps]];
+  for (const a of ["idle", "hit", "die"]) { const x = m.anims && m.anims[a]; if (x && Array.isArray(x.frames) && x.frames.length) out.push([a, x.frames, x.fps]); }
+  return out;
+}
+const frameName = (id, a, i) => (a === "run" ? `${id}_${i}` : `${id}.${a}_${i}`);
+function cropPx(w, h, px, x0, y0, bw, bh) {
+  const out = new Uint8ClampedArray(bw * bh * 4);
+  for (let y = 0; y < bh; y++) {
+    const sy = y0 + y; if (sy < 0 || sy >= h) continue;
+    const a = Math.max(0, x0), b = Math.min(w, x0 + bw);
+    if (a < b) out.set(px.subarray((sy * w + a) * 4, (sy * w + b) * 4), (y * bw + a - x0) * 4);
+  }
+  return out;
+}
+/** A monster's frames as the game will get them, by animation: {run: [{w, h, px, ax, ay}], idle: […]}, or null when
+ *  nothing can be drawn. Mirrors pack_monster(): one common box for every frame of every animation, so the feet stay put. */
 function packFrames(m) {
-  if (!m.frames.length || m.frames.some((f) => !SHEETS[f[0]])) return null;
-  const cells = m.frames.map((f) => cellPx(f[0], f[1], f[2]));
-  const [cw, ch] = cells[cells.length - 1];
-  const boxes = cells.map((c) => bboxPx(c[0], c[1], c[2])).filter(Boolean);
+  const list = animsOf(m);
+  if (!m.frames.length || list.some(([, fr]) => fr.some((f) => !SHEETS[f[0]]))) return null;
+  const cells = [];
+  for (const [a, fr] of list) fr.forEach((f, i) => cells.push([a, i, ...cellPx(f[0], f[1], f[2])]));
+  const boxes = cells.map((c) => bboxPx(c[2], c[3], c[4])).filter(Boolean);
   if (!boxes.length) return null;
   const bx0 = Math.min(...boxes.map((b) => b[0])), by0 = Math.min(...boxes.map((b) => b[1])), bx1 = Math.max(...boxes.map((b) => b[2])), by1 = Math.max(...boxes.map((b) => b[3]));
-  const bw = bx1 - bx0, bh = by1 - by0, k = sheetCfg(m.frames[0][0]).pixel;
-  return cells.map(([w, , px]) => {
-    const crop = new Uint8ClampedArray(bw * bh * 4);
-    for (let y = 0; y < bh; y++) { const i = ((by0 + y) * w + bx0) * 4; crop.set(px.subarray(i, i + bw * 4), y * bw * 4); }
-    const [ow, oh, out] = shrinkPx(bw, bh, crop, k);
-    return { w: ow, h: oh, px: out, ax: Math.floor(ow / 2), ay: oh - 1 };
-  });
+  const bw = bx1 - bx0, bh = by1 - by0, k = sheetCfg(m.frames[0][0]).pixel, out = {};
+  for (const [a, i, w, h, px] of cells) {
+    const [ow, oh, o] = shrinkPx(bw, bh, cropPx(w, h, px, bx0, by0, bw, bh), k);
+    (out[a] = out[a] || [])[i] = { w: ow, h: oh, px: o, ax: Math.floor(ow / 2), ay: oh - 1 };
+  }
+  return out;
 }
 /** Python's Packer.build: tallest first, rows 1024 wide, 1 px apart. */
 function buildAtlas(items) {
@@ -196,8 +221,11 @@ function packAll() {
       if (m.castle !== th) continue;
       const frames = packFrames(m);
       if (!frames) continue;
-      frames.forEach((f, i) => items.push({ name: `${m.id}_${i}`, ...f }));
-      list.push({ id: m.id, role: m.role, name: String(m.name || "").slice(0, 40), n: m.frames.length, fps: clampN(m.fps, 1, 30, 12), size: clampN(m.size, 0.25, 4, 1), w: clampN(m.weight, 0, 10, 1) });
+      const an = animsOf(m);
+      for (const [a] of an) frames[a].forEach((f, i) => items.push({ name: frameName(m.id, a, i), ...f }));
+      const e = { id: m.id, role: m.role, name: String(m.name || "").slice(0, 40), n: m.frames.length, fps: clampN(m.fps, 1, 30, 12), size: clampN(m.size, 0.25, 4, 1), w: clampN(m.weight, 0, 10, 1) };
+      if (an.length > 1) { e.a = {}; for (const [a, fr, fps] of an.slice(1)) e.a[a] = { n: fr.length, fps: clampN(fps, 1, 30, 12) }; }
+      list.push(e);
     }
     if (!list.length) continue;
     const { canvas, fr } = buildAtlas(items);
@@ -273,7 +301,7 @@ function setSheetCfg() {
 }
 const FRAMES = new Map(); // monster json -> packed frames (cache)
 function framesOf(m) {
-  const key = JSON.stringify([m.frames, m.frames.map((f) => data.sheets[f[0]])]);
+  const all = animsOf(m).flatMap(([, fr]) => fr), key = JSON.stringify([animsOf(m).map(([a, fr]) => [a, fr]), all.map((f) => data.sheets[f[0]])]);
   if (!FRAMES.has(key)) FRAMES.set(key, packFrames(m));
   return FRAMES.get(key);
 }
@@ -296,7 +324,7 @@ function render() {
   const cs = $("castles"); cs.innerHTML = "";
   for (const [th, label] of Object.entries(CASTLES)) {
     const b = document.createElement("button"); b.className = "tab" + (th === castle ? " on" : ""); b.textContent = label; b.title = "Monsters of " + label;
-    b.onclick = () => { castle = th; cur = data.monsters.find((x) => x.castle === th) || null; if (cur && cur.frames[0]) pickSheet(cur.frames[0][0]); render(); };
+    b.onclick = () => { castle = th; curAnim = "run"; cur = data.monsters.find((x) => x.castle === th) || null; if (cur && cur.frames[0]) pickSheet(cur.frames[0][0]); render(); };
     cs.append(b);
   }
   const ml = $("mons"); ml.innerHTML = "";
@@ -307,44 +335,61 @@ function render() {
     for (const m of data.monsters.filter((x) => x.castle === castle && x.role === r)) {
       const b = document.createElement("button"); b.className = (m === cur ? "cur " : "") + (m.weight > 0 ? "" : "off");
       const fr = framesOf(m), th = document.createElement("canvas");
-      if (fr) { const c = canvasOf(fr[0]); th.width = c.width; th.height = c.height; th.getContext("2d").drawImage(c, 0, 0); }
+      if (fr) { const c = canvasOf(fr.run[0]); th.width = c.width; th.height = c.height; th.getContext("2d").drawImage(c, 0, 0); }
       const t = document.createElement("span"); t.textContent = m.name || m.id;
-      const sm = document.createElement("small"); sm.textContent = `${m.id} · ${m.frames.length} frames${m.weight > 0 ? "" : " · off"}`; t.append(sm);
+      const sm = document.createElement("small"); sm.textContent = `${m.id} · ${animsOf(m).map(([a, fr]) => (a === "run" ? "" : ANIMS[a].toLowerCase() + " ") + fr.length).join(" · ")}${m.weight > 0 ? "" : " · off"}`; t.append(sm);
       b.append(th, t); b.title = m.id;
-      b.onclick = () => { cur = m; if (m.frames[0]) pickSheet(m.frames[0][0]); render(); };
+      b.onclick = () => { cur = m; curAnim = "run"; if (m.frames[0]) pickSheet(m.frames[0][0]); render(); };
       ml.append(b);
     }
   }
   const has = !!cur;
-  for (const id of ["mid", "mname", "mrole", "mfps", "msize", "mw", "dup", "del", "try"]) $(id).disabled = !has;
+  for (const id of ["mid", "mname", "mrole", "mfps", "msize", "mw", "dup", "del", "try", "delanim"]) $(id).disabled = !has;
   if (has) {
     $("mid").value = cur.id; $("mname").value = cur.name || ""; $("mrole").value = cur.role;
-    $("mfps").value = cur.fps; $("ofps").textContent = cur.fps + "/s";
+    if (!A()) curAnim = "run";
+    $("mfps").value = A().fps; $("ofps").textContent = A().fps + "/s";
     $("msize").value = cur.size; $("osize").textContent = "×" + Number(cur.size).toFixed(2);
     $("mw").value = cur.weight; $("ow").textContent = cur.weight > 0 ? "×" + cur.weight : "off";
   }
-  drawStrip(); drawSheet();
+  drawAnims(); drawStrip(); drawSheet();
   const p = problems(); $("err").textContent = p.length ? "To fix before saving: " + p.slice(0, 4).join(" · ") + (p.length > 4 ? ` (and ${p.length - 4} more)` : "") : "";
   status();
+}
+function drawAnims() {
+  const el = $("anims"); el.innerHTML = "";
+  if (!cur) return;
+  for (const [a, label] of Object.entries(ANIMS)) {
+    const has = a === "run" || (cur.anims && cur.anims[a]), b = document.createElement("button");
+    b.className = "tab" + (a === curAnim ? " on" : ""); b.textContent = has ? `${label} · ${(a === "run" ? cur : cur.anims[a]).frames.length}` : `+ ${label}`;
+    b.title = (has ? "Edit the " : "Add a ") + label.toLowerCase() + " animation: " + ANIM_HELP[a];
+    b.onclick = () => {
+      if (!has) { push(); cur.anims = cur.anims || {}; cur.anims[a] = { frames: [], fps: a === "idle" ? 4 : 12 }; tip(`${label}: click its frames in a sheet`); }
+      curAnim = a; render();
+    };
+    el.append(b);
+  }
+  $("delanim").hidden = curAnim === "run";
+  $("animhelp").textContent = ANIMS[curAnim] + ": " + ANIM_HELP[curAnim] + ".";
 }
 function drawStrip() {
   const s = $("strip"); s.innerHTML = "";
   if (!cur) return;
-  const fr = framesOf(cur);
-  cur.frames.forEach((f, i) => {
+  const all = framesOf(cur), fr = all && all[curAnim], an = A();
+  an.frames.forEach((f, i) => {
     const d = document.createElement("div"); d.className = "fr";
     const c = document.createElement("canvas");
     if (fr && fr[i]) { const src = canvasOf(fr[i]); c.width = src.width; c.height = src.height; c.getContext("2d").drawImage(src, 0, 0); } else { c.width = c.height = 8; }
     const btns = document.createElement("div");
-    for (const [t, title, fn] of [["◀", "Move earlier", () => mv(i, -1)], ["▶", "Move later", () => mv(i, 1)], ["✕", "Remove this frame", () => { push(); cur.frames.splice(i, 1); render(); }]]) {
+    for (const [t, title, fn] of [["◀", "Move earlier", () => mv(i, -1)], ["▶", "Move later", () => mv(i, 1)], ["✕", "Remove this frame", () => { push(); A().frames.splice(i, 1); render(); }]]) {
       const b = document.createElement("button"); b.textContent = t; b.title = title; b.onclick = fn; btns.append(b);
     }
     const sm = document.createElement("small"); sm.textContent = `${i + 1} · ${f[0].split("/").pop()} ${f[1]},${f[2]}`;
     d.append(c, btns, sm); s.append(d);
   });
-  if (!cur.frames.length) s.innerHTML = '<p class="hint">No frames yet: click cells in the sheet above.</p>';
+  if (!an.frames.length) s.innerHTML = `<p class="hint">No ${ANIMS[curAnim]} frames yet: click cells in the sheet above.${curAnim === "run" ? "" : " Without frames, this animation is left out."}</p>`;
 }
-function mv(i, d) { const j = i + d; if (j < 0 || j >= cur.frames.length) return; push(); [cur.frames[i], cur.frames[j]] = [cur.frames[j], cur.frames[i]]; render(); }
+function mv(i, d) { const fr = A().frames, j = i + d; if (j < 0 || j >= fr.length) return; push(); [fr[i], fr[j]] = [fr[j], fr[i]]; render(); }
 function drawSheet() {
   const c = $("sheet"), s = curSheet && SHEETS[curSheet], z = +$("zoom").value;
   if (!s) { c.width = c.height = 10; return; }
@@ -356,7 +401,7 @@ function drawSheet() {
   for (let y = oy; y <= s.h; y += ch) { g.beginPath(); g.moveTo(ox * z, y * z + 0.5); g.lineTo(c.width, y * z + 0.5); g.stroke(); }
   if (!cur) return;
   g.font = "bold 14px system-ui"; g.textBaseline = "top";
-  cur.frames.forEach((f, i) => {
+  A().frames.forEach((f, i) => {
     if (f[0] !== curSheet) return;
     const x = (ox + f[1] * cw) * z, y = (oy + f[2] * ch) * z;
     g.strokeStyle = "#f2c14e"; g.lineWidth = 3; g.strokeRect(x + 1.5, y + 1.5, cw * z - 3, ch * z - 3);
@@ -376,10 +421,11 @@ $("sheet").addEventListener("click", (ev) => {
   const [col, row, cols, rows] = at;
   if (col >= cols || row >= rows) return;
   push();
-  if (ev.altKey) { cur.frames = cur.frames.filter((f) => !(f[0] === curSheet && f[1] === col && f[2] === row)); return render(); }
+  const an = A();
+  if (ev.altKey) { an.frames = an.frames.filter((f) => !(f[0] === curSheet && f[1] === col && f[2] === row)); return render(); }
   if (ev.shiftKey) { // the cell and the rest of its row, stopping at the first empty cell
-    for (let c = col; c < cols; c++) { const [w, h, px] = cellPx(curSheet, c, row); if (!bboxPx(w, h, px)) break; cur.frames.push([curSheet, c, row]); }
-  } else cur.frames.push([curSheet, col, row]);
+    for (let c = col; c < cols; c++) { const [w, h, px] = cellPx(curSheet, c, row); if (!bboxPx(w, h, px)) break; an.frames.push([curSheet, c, row]); }
+  } else an.frames.push([curSheet, col, row]);
   render();
 });
 function newMonster(role, from) {
@@ -393,6 +439,7 @@ function newMonster(role, from) {
   tip(from ? "Copied: change its frames, or keep both" : "New monster: now click its frames in a sheet");
 }
 $("dup").onclick = () => cur && newMonster(cur.role, cur);
+$("delanim").onclick = () => { if (!cur || curAnim === "run") return; push(); delete cur.anims[curAnim]; if (!Object.keys(cur.anims).length) delete cur.anims; curAnim = "run"; render(); };
 $("del").onclick = () => {
   if (!cur) return;
   if (!$("del").dataset.armed) { $("del").dataset.armed = "1"; $("del").textContent = "Sure?"; tip(`Press again to delete ${cur.id}`); setTimeout(() => { delete $("del").dataset.armed; $("del").textContent = "Delete"; }, 2500); return; }
@@ -404,7 +451,7 @@ $("mname").onchange = () => { push(); cur.name = $("mname").value.trim(); render
 $("mrole").onchange = () => { push(); cur.role = $("mrole").value; render(); };
 for (const [id, key] of [["mfps", "fps"], ["msize", "size"], ["mw", "weight"]]) {
   $(id).onpointerdown = () => push();
-  $(id).oninput = () => { cur[key] = +$(id).value; dirty = true; render(); };
+  $(id).oninput = () => { (key === "fps" ? A() : cur)[key] = +$(id).value; dirty = true; render(); };
   $(id).onkeydown = () => push();
 }
 for (const id of ["cw", "ch", "ox", "oy", "px"]) $(id).onchange = setSheetCfg;
@@ -426,7 +473,7 @@ $("file").onchange = async () => {
     tip(`Imported as art-src/${name}: check the cell size and pixel size, then save`);
   } catch (e) { delete PENDING[name]; tip("Could not import: " + e.message); }
 };
-$("undo").onclick = () => { if (!hist.length) return; const id = cur && cur.id; data = JSON.parse(hist.pop()); cur = data.monsters.find((m) => m.id === id) || data.monsters.find((m) => m.castle === castle) || null; FRAMES.clear(); pickSheet(curSheet); render(); };
+$("undo").onclick = () => { if (!hist.length) return; const id = cur && cur.id; data = JSON.parse(hist.pop()); cur = data.monsters.find((m) => m.id === id) || data.monsters.find((m) => m.castle === castle) || null; if (!A()) curAnim = "run"; FRAMES.clear(); pickSheet(curSheet); render(); };
 
 /* ---------- preview: the monster running on its castle's grass, as big as in the game ---------- */
 function drawPrev(t) {
@@ -438,9 +485,11 @@ function drawPrev(t) {
   else { g.fillStyle = "#3f5a2e"; g.fillRect(0, 0, W, H); }
   if (!cur || !data) return;
   const feet = H - 30;
-  const draw = (m, x, alpha) => {
-    const fr = framesOf(m); if (!fr) return null;
-    const f = fr[Math.floor((t / 1000) * m.fps) % fr.length], src = canvasOf(f);
+  const draw = (m, x, alpha, a = "run") => {
+    const all = framesOf(m); if (!all) return null;
+    const fr = all[a] && all[a].length ? all[a] : all.run, an = a === "run" || !all[a] ? m : m.anims[a], loop = a === "run" || a === "idle";
+    const span = fr.length / an.fps, k = loop ? Math.floor((t / 1000) * an.fps) % fr.length : Math.min(fr.length - 1, Math.floor(((t / 1000) % (span + 0.7)) * an.fps));
+    const f = fr[k], src = canvasOf(f);
     const s = Z * 0.85 * (m.role === "boss" ? 1.45 : 1) * (m.size || 1) / 1; // the game: persp ≈ 0.85 mid-field, at screen scale 1
     g.globalAlpha = alpha * 0.26; g.fillStyle = "#000"; g.beginPath(); g.ellipse(x, feet - 2, f.w * s * 0.34, 5, 0, 0, 7); g.fill();
     g.globalAlpha = alpha; g.drawImage(src, x - f.ax * s, feet - f.ay * s, f.w * s, f.h * s); g.globalAlpha = 1;
@@ -448,9 +497,9 @@ function drawPrev(t) {
   };
   const ref = data.monsters.find((m) => m.id === `${castle}-${cur.role}` && m !== cur) || data.monsters.find((m) => m.castle === castle && m.role === cur.role && m !== cur);
   if (ref) draw(ref, W * 0.27, 0.45);
-  const f = draw(cur, ref ? W * 0.7 : W / 2, 1);
+  const f = draw(cur, ref ? W * 0.7 : W / 2, 1, curAnim);
   g.strokeStyle = "rgba(255,255,255,.25)"; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(0, feet + 0.5); g.lineTo(W, feet + 0.5); g.stroke(); g.setLineDash([]);
-  $("pinfo").textContent = f ? `Packed frame: ${f.w}×${f.h} px.` : "";
+  $("pinfo").textContent = f ? `Playing ${ANIMS[curAnim]} (${ANIM_HELP[curAnim]}). Packed frame: ${f.w}×${f.h} px.` : "";
 }
 for (const [r, label] of Object.entries(ROLES)) { const o = document.createElement("option"); o.value = r; o.textContent = label; $("mrole").append(o); }
 

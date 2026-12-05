@@ -93,12 +93,19 @@ async def main():
         await pg.eval_on_selector("#msize", "e => { e.value = 1.3; e.dispatchEvent(new Event('pointerdown')); e.dispatchEvent(new Event('input')); }")
         made = await pg.evaluate("(() => { const m = EDITOR.data.monsters.at(-1); return [m.id, m.castle, m.role, m.frames.length, m.size]; })()")
         print("made:", made); assert made[0] == "es-dokkaebi-1" and made[1] == "es" and made[3] == 6 and made[4] == 1.3, made
+        # its Die animation: the heavy's row of the same sheet, 4 frames, 10 a second
+        await pg.click("#anims button:nth-child(4)")  # + Die
+        await pg.click("#sheet", position={"x": 40, "y": 300}); await pg.click("#sheet", position={"x": 170, "y": 300}); await pg.click("#sheet", position={"x": 300, "y": 300}); await pg.click("#sheet", position={"x": 430, "y": 300})
+        await pg.eval_on_selector("#mfps", "e => { e.value = 10; e.dispatchEvent(new Event('pointerdown')); e.dispatchEvent(new Event('input')); }")
+        die = await pg.evaluate("(() => { const m = EDITOR.data.monsters.at(-1); return [m.anims.die.frames.length, m.anims.die.fps, m.fps, m.anims.die.frames[0][2]]; })()")
+        print("die animation:", die); assert die == [4, 10, 12, 2], die
         if os.environ.get("SHOT"): await pg.screenshot(path=os.environ["SHOT"])
         await pg.keyboard.press("Control+s"); await saved(pg)
         saved_json = await pg.evaluate(READ_OPFS, "art-src/monsters.json")
         saved_html = await pg.evaluate(READ_OPFS, "index.html")
         mons = block(saved_html, "monsters")
-        assert any(m["id"] == "es-dokkaebi-1" for m in mons["es"]["list"]), "new monster not packed"
+        new = [m for m in mons["es"]["list"] if m["id"] == "es-dokkaebi-1"]
+        assert new and new[0].get("a") == {"die": {"n": 4, "fps": 10}}, new
         assert any(m["id"] == "es-dokkaebi-1" for m in json.loads(saved_json)["monsters"])
 
         # 2b. an imported pixel-art sheet (4 frames of 32 px, true size): cells and pixel size are guessed, it saves into art-src/custom/
@@ -112,7 +119,7 @@ async def main():
         cfg = await pg.evaluate("[document.querySelector('#sheetSel').value, +document.querySelector('#cw').value, +document.querySelector('#px').value]")
         print("imported:", cfg); assert cfg == ["custom/my_blob_sheet.png", 32, 1], cfg
         await pg.click("#sheet", position={"x": 4, "y": 4}, modifiers=["Shift"])
-        blob = await pg.evaluate("(() => { const m = EDITOR.data.monsters.at(-1); const f = EDITOR.packFrames(m); return [m.id, m.frames.length, f && f[0].w, f && f[0].h]; })()")
+        blob = await pg.evaluate("(() => { const m = EDITOR.data.monsters.at(-1); const f = EDITOR.packFrames(m); return [m.id, m.frames.length, f && f.run[0].w, f && f.run[0].h]; })()")
         print("blob:", blob); assert blob[0] == "es-ghost-1" and blob[1] == 4 and blob[2] == 15 and blob[3] == 27, blob
         await pg.keyboard.press("Control+s"); await saved(pg)
         saved_json = await pg.evaluate(READ_OPFS, "art-src/monsters.json")
@@ -133,7 +140,7 @@ async def main():
             subprocess.run([sys.executable, str(ROOT / "tools/pack_sheets.py"), str(t / "art-src"), str(t / "index.html")], check=True, capture_output=True)
             py = block((t / "index.html").read_text(), "monsters")
         r = await pg.evaluate(COMPARE, [mons, py])
-        print("editor vs python after the edits:", r); assert r["castles"] == 4 and r["frames"] == 130 and r["diffPx"] == 0 and not r["boxDiff"], r
+        print("editor vs python after the edits:", r); assert r["castles"] == 4 and r["frames"] == 134 and r["diffPx"] == 0 and not r["boxDiff"], r
 
         # 4. the game with the saved index.html: the new monster takes the field at the Spanish castle
         saved_path = ROOT / "_editor_test.html"
@@ -146,6 +153,13 @@ async def main():
             await gp.evaluate("COH.S.seenHelp=true;COH.S.from='en';COH.S.to='ko';COH.newRun(false)"); await gp.wait_for_timeout(4500)
             on = await gp.evaluate("COH.G.enemies.map(e => e.th + ':' + (e.mon && e.mon.id))")
             print("in the game:", on); assert on and all(x == "es:es-dokkaebi-1" for x in on), on
+            # it falls: the die animation (4 frames at 10/s) keeps it on the field 0.4 s, then it is gone
+            await gp.evaluate("(() => { const e = COH.G.enemies.find(x => !x.dying); e.dying = true; e.dieT = 0.15; COH.G.locked = null; window._e = e; })()")
+            await gp.wait_for_timeout(250)
+            mid = await gp.evaluate("[_e.dieT0 != null, _e.gone || false, COH.G.enemies.includes(_e)]")
+            await gp.wait_for_timeout(600)
+            end = await gp.evaluate("[_e.gone || false, COH.G.enemies.includes(_e)]")
+            print("dying:", mid, "->", end); assert mid == [True, False, True] and end == [True, False], (mid, end)
             if os.environ.get("SHOT"): await gp.screenshot(path=os.environ["SHOT"].replace(".png", "-game.png"))
         finally:
             saved_path.unlink()

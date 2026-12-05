@@ -50,7 +50,7 @@ The art lives inside `index.html` as packed atlases. The sources are in this rep
 
 Both tools need Python 3 and Pillow. More in [docs/MAINTAINING.md](docs/MAINTAINING.md).
 
-**Monster editor:** `editor.html` (desktop Chrome or Edge, serve the folder and open it) adds or replaces monsters for any castle and role, with frames picked from any sprite sheet, including your own. The monsters are listed in `art-src/monsters.json`.
+**Monster editor:** `editor.html` (desktop Chrome or Edge, serve the folder and open it) adds or replaces monsters for any castle and role, with their animations (run, idle, hit, die) picked frame by frame from any sprite sheet, including your own. The monsters are listed in `art-src/monsters.json`.
 
 **Versus server:** `server/` is the small Node program that pairs players and relays matches. It runs in Docker (`docker compose up -d --build`); see [server/README.md](server/README.md).
 
