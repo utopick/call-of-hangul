@@ -45,10 +45,12 @@ It is one self-contained `index.html`: no build, no dependencies. Open it direct
 
 The art lives inside `index.html` as packed atlases. The sources are in this repository:
 
-- `art-src/<castle>/`: the castle sprite sheets (6 × 4 cells of 256 px on magenta). Repack with `python3 tools/pack_sheets.py art-src`.
+- `art-src/<castle>/`: the castle sprite sheets (6 × 4 cells of 256 px on magenta), `art-src/gates/` the castle gates, `art-src/emblem.png` the logo, and `art-src/monsters.json` the monster list. Repack with `python3 tools/pack_sheets.py art-src`.
 - `Retro-keyboard-sprites/`: the keycap atlases for the four layouts. Repack with `python3 tools/pack_keycaps.py Retro-keyboard-sprites`.
 
 Both tools need Python 3 and Pillow. More in [docs/MAINTAINING.md](docs/MAINTAINING.md).
+
+**Monster editor:** `editor.html` (desktop Chrome or Edge, serve the folder and open it) adds or replaces monsters for any castle and role, with frames picked from any sprite sheet, including your own. The monsters are listed in `art-src/monsters.json`.
 
 **Versus server:** `server/` is the small Node program that pairs players and relays matches. It runs in Docker (`docker compose up -d --build`); see [server/README.md](server/README.md).
 

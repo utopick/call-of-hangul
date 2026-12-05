@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Call of Hangul · monster editor</title>
+<link rel="icon" type="image/png" href="icons/icon-192.png" />
+<style>
+/* Call of Hangul monster editor: a desktop tool (Chrome or Edge) for the repository, not part of the game.
+   It reads art-src/monsters.json and the sheets in art-src/, and saves into the folder you open: monsters.json,
+   imported sheets (art-src/custom/), and script#monsters in index.html, packed with the same recipe as
+   tools/pack_sheets.py (pack_monster), so either tool gives the same pixels. */
+:root{--bg:#15131c;--panel:#1f1c2a;--line:#383246;--ink:#e9e4f2;--dim:#9a92ad;--acc:#f2c14e;--sel:#59e0c8;--bad:#ff7a66}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;height:100vh;display:grid;grid-template-rows:auto 1fr}
+header{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:15px;margin:0 8px 0 0;letter-spacing:.04em}
+button,select,input{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-height:34px}
+input[type=range]{padding:0;min-height:0}
+button{cursor:pointer}button:hover{border-color:var(--acc)}button.on{border-color:var(--sel);color:var(--sel)}
+button:disabled{opacity:.45;cursor:default}
+.tab{border-radius:6px 6px 0 0}.tab.on{background:#2a2638}
+#status{color:var(--dim);margin-left:auto;white-space:nowrap}
+main{display:grid;grid-template-columns:240px minmax(0,1fr) 330px;min-height:0}
+aside{border-right:1px solid var(--line);overflow:auto;padding:8px}
+aside.r{border-right:0;border-left:1px solid var(--line)}
+h2{font-size:12px;color:var(--dim);margin:12px 0 6px;display:flex;gap:6px;align-items:center;justify-content:space-between;text-transform:uppercase;letter-spacing:.06em}
+h2 button{min-height:24px;padding:0 8px;font-size:12px;text-transform:none;letter-spacing:0}
+.list button{display:flex;gap:8px;align-items:center;width:100%;text-align:left;margin:0 0 3px;min-height:40px;padding:3px 8px}
+.list button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list button small{display:block;color:var(--dim);font-size:11px}
+.list button.cur{border-color:var(--acc);color:var(--acc)}
+.list button.off{opacity:.55}
+.list h2 button{display:inline-block;width:auto;min-height:24px;padding:0 8px;margin:0;flex:none}
+.list h2 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list canvas{width:32px;height:32px;image-rendering:pixelated;flex:none;object-fit:contain}
+.centre{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;padding:10px;gap:10px}
+.tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tools label{display:flex;gap:4px;align-items:center;color:var(--dim);font-size:12px}
+.tools input[type=number]{width:72px}
+.stage{overflow:auto;background:repeating-conic-gradient(#2a2638 0 25%,#221f2e 0 50%) 0 0/24px 24px;border:1px solid var(--line);min-height:200px}
+#sheet{display:block;image-rendering:pixelated;cursor:crosshair}
+.strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;min-height:118px}
+.fr{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px}
+.fr canvas{height:72px;image-rendering:pixelated}
+.fr div{display:flex;gap:2px}.fr button{min-height:22px;padding:0 6px;font-size:12px}
+.fr small{color:var(--dim);font-size:11px}
+.field{display:grid;grid-template-columns:72px 1fr auto;gap:6px;align-items:center;margin-bottom:8px}
+.field label{color:var(--dim);font-size:12px}.field output{width:44px;text-align:right;color:var(--dim);font-size:12px}
+.field input[type=text],.field select{grid-column:2/4}
+#prev{display:block;width:100%;image-rendering:pixelated;border:1px solid var(--line);border-radius:6px;background:#203018}
+.hint{color:var(--dim);font-size:12px;margin:6px 0}
+.bad{color:var(--bad)}
+kbd{background:#2a2638;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:12px}
+#tip{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#000c;border:1px solid var(--acc);padding:6px 12px;border-radius:6px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9;max-width:80vw}
+#tip.on{opacity:1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>CALL OF HANGUL · MONSTERS</h1>
+  <span id="castles"></span>
+  <button id="open" title="Pick the repository folder (the one with index.html and art-src/) so the editor can save into it">Open folder</button>
+  <button id="save" title="Save monsters.json and pack the monsters into index.html">Save <kbd>⌘S</kbd></button>
+  <button id="undo" title="Undo the last change">Undo <kbd>⌘Z</kbd></button>
+  <button id="try" title="Open the game with only this monster (save first)">Try in game ▶</button>
+  <span id="status">Loading…</span>
+</header>
+<main>
+  <aside><div id="mons" class="list"></div>
+    <p class="hint">Each role needs at least one monster that appears (how often above 0). The game picks among a role's monsters by how often.</p>
+  </aside>
+  <section class="centre">
+    <div class="tools">
+      <select id="sheetSel" title="The sprite sheet to take frames from"></select>
+      <button id="import" title="Add a PNG sheet (saved into art-src/custom/)">Import sheet…</button>
+      <input type="file" id="file" accept="image/png" hidden />
+      <label title="Grid cell size in the sheet's pixels">Cell <input type="number" id="cw" min="4" max="1024" /> × <input type="number" id="ch" min="4" max="1024" /></label>
+      <label title="Where the grid starts">Offset <input type="number" id="ox" min="0" max="1024" /> <input type="number" id="oy" min="0" max="1024" /></label>
+      <label title="Sheet pixels per game pixel: 3 for the castle sheets (drawn big), 1 for true-size pixel art">Pixel <input type="number" id="px" min="1" max="8" /></label>
+      <select id="zoom" title="Sheet zoom"><option value="0.25">25%</option><option value="0.5" selected>50%</option><option value="1">100%</option><option value="2">200%</option><option value="4">400%</option></select>
+    </div>
+    <div class="stage" id="stage"><canvas id="sheet" width="10" height="10"></canvas></div>
+    <div>
+      <p class="hint">Click a cell to add it as the next frame. <kbd>Shift</kbd>-click adds it and the rest of its row. <kbd>Alt</kbd>-click removes that cell from the frames. Magenta is see-through.</p>
+      <div class="strip" id="strip"></div>
+    </div>
+  </section>
+  <aside class="r">
+    <h2>Monster <span><button id="dup" title="Copy this monster">Duplicate</button> <button id="del" title="Delete this monster">Delete</button></span></h2>
+    <div class="field"><label for="mid">Id</label><input type="text" id="mid" maxlength="40" title="Letters, digits and dashes; used by ?monster= in the game" /></div>
+    <div class="field"><label for="mname">Name</label><input type="text" id="mname" maxlength="40" title="Only for you" /></div>
+    <div class="field"><label for="mrole">Role</label><select id="mrole" title="What it does in battle"></select></div>
+    <div class="field"><label for="mfps">Speed</label><input type="range" id="mfps" min="1" max="24" step="1" title="Animation frames per second while running" /><output id="ofps"></output></div>
+    <div class="field"><label for="msize">Size</label><input type="range" id="msize" min="0.25" max="3" step="0.05" title="Drawn size, next to the castle's own monsters" /><output id="osize"></output></div>
+    <div class="field"><label for="mw">How often</label><input type="range" id="mw" min="0" max="5" step="0.5" title="Weight among its role's monsters: 0 never appears" /><output id="ow"></output></div>
+    <canvas id="prev" width="320" height="220" title="Right: this monster. Left, faded: the castle's own monster for the role, for size."></canvas>
+    <p class="hint">Right: this monster, as big as in the game. Left, faded: the castle's own one for comparison. <span id="pinfo"></span></p>
+    <p id="err" class="hint bad"></p>
+  </aside>
+</main>
+<div id="tip"></div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const CASTLES = { ko: "성 Joseon", es: "Castillo", en: "Fort", ja: "城 Japan" };
+const ROLES = { dokkaebi: "Runner", ghost: "Spirit (floats)", tiger: "Fast", reaper: "Heavy (2 words)", boss: "Boss" };
+const CELL = 256;
+let dir = null, data = null, art = null, castle = "ko", cur = null, curSheet = null, hist = [], dirty = false;
+const SHEETS = {}; // path -> { img, w, h, px: Uint8ClampedArray } (raw RGBA, as Pillow reads it)
+const PENDING = {}; // imported sheets not saved yet: path -> Blob
+const tip = (s) => { const e = $("tip"); e.textContent = s; e.classList.add("on"); clearTimeout(tip.t); tip.t = setTimeout(() => e.classList.remove("on"), 2600); };
+const status = () => ($("status").textContent = (dir ? "Folder open" : "Read-only until you open the folder") + (dirty ? " · unsaved changes" : ""));
+
+/* ---------- the packing recipe: the same integer steps as tools/pack_sheets.py ---------- */
+/** Python's round(): halves go to the even neighbour. */
+function pyRound(x) { const f = Math.floor(x), d = x - f; return d > 0.5 ? f + 1 : d < 0.5 ? f : f % 2 === 0 ? f : f + 1; }
+function keyPx(w, h, px) {
+  for (let i = 0; i < w * h * 4; i += 4) {
+    const r = px[i], g = px[i + 1], b = px[i + 2];
+    if (r > 150 && b > 150 && g < 110 && r - g > 70 && b - g > 70) px[i] = px[i + 1] = px[i + 2] = px[i + 3] = 0;
+  }
+}
+function bboxPx(w, h, px) {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+  return x1 < 0 ? null : [x0, y0, x1 + 1, y1 + 1];
+}
+function shrinkPx(w, h, px, k) {
+  const ow = Math.max(1, pyRound(w / k)), oh = Math.max(1, pyRound(h / k)), out = new Uint8ClampedArray(ow * oh * 4);
+  for (let oy = 0; oy < oh; oy++) for (let ox = 0; ox < ow; ox++) {
+    let sa = 0, sr = 0, sg = 0, sb = 0, n = 0;
+    for (let y = oy * k; y < Math.min(h, oy * k + k); y++) for (let x = ox * k; x < Math.min(w, ox * k + k); x++) {
+      const i = (y * w + x) * 4, a = px[i + 3];
+      n++; sa += a; sr += px[i] * a; sg += px[i + 1] * a; sb += px[i + 2] * a;
+    }
+    if (n && sa >= 120 * n) {
+      const o = (oy * ow + ox) * 4, half = Math.floor(sa / 2);
+      out[o] = Math.floor((sr + half) / sa); out[o + 1] = Math.floor((sg + half) / sa); out[o + 2] = Math.floor((sb + half) / sa); out[o + 3] = 255;
+    }
+  }
+  return [ow, oh, out];
+}
+const sheetCfg = (path) => { const c = (data.sheets && data.sheets[path]) || {}; return { cell: c.cell || [CELL, CELL], offset: c.offset || [0, 0], pixel: Math.max(1, Math.floor(c.pixel || 3)) }; };
+/** One grid cell of a sheet, keyed: a fresh RGBA buffer of cell size. */
+function cellPx(path, col, row) {
+  const s = SHEETS[path], { cell: [cw, ch], offset: [ox, oy] } = sheetCfg(path), px = new Uint8ClampedArray(cw * ch * 4);
+  if (!s) return [cw, ch, px];
+  const x0 = ox + col * cw, y0 = oy + row * ch;
+  for (let y = 0; y < ch; y++) {
+    const sy = y0 + y;
+    if (sy < 0 || sy >= s.h) continue;
+    for (let x = 0; x < cw; x++) { const sx = x0 + x; if (sx < 0 || sx >= s.w) continue; const i = (sy * s.w + sx) * 4, o = (y * cw + x) * 4; px[o] = s.px[i]; px[o + 1] = s.px[i + 1]; px[o + 2] = s.px[i + 2]; px[o + 3] = s.px[i + 3]; }
+  }
+  keyPx(cw, ch, px);
+  return [cw, ch, px];
+}
+/** A monster's frames as the game will get them: [{w, h, px, ax, ay}], or null when nothing is drawn. Mirrors pack_monster. */
+function packFrames(m) {
+  if (!m.frames.length || m.frames.some((f) => !SHEETS[f[0]])) return null;
+  const cells = m.frames.map((f) => cellPx(f[0], f[1], f[2]));
+  const [cw, ch] = cells[cells.length - 1];
+  const boxes = cells.map((c) => bboxPx(c[0], c[1], c[2])).filter(Boolean);
+  if (!boxes.length) return null;
+  const bx0 = Math.min(...boxes.map((b) => b[0])), by0 = Math.min(...boxes.map((b) => b[1])), bx1 = Math.max(...boxes.map((b) => b[2])), by1 = Math.max(...boxes.map((b) => b[3]));
+  const bw = bx1 - bx0, bh = by1 - by0, k = sheetCfg(m.frames[0][0]).pixel;
+  return cells.map(([w, , px]) => {
+    const crop = new Uint8ClampedArray(bw * bh * 4);
+    for (let y = 0; y < bh; y++) { const i = ((by0 + y) * w + bx0) * 4; crop.set(px.subarray(i, i + bw * 4), y * bw * 4); }
+    const [ow, oh, out] = shrinkPx(bw, bh, crop, k);
+    return { w: ow, h: oh, px: out, ax: Math.floor(ow / 2), ay: oh - 1 };
+  });
+}
+/** Python's Packer.build: tallest first, rows 1024 wide, 1 px apart. */
+function buildAtlas(items) {
+  const order = items.map((it, i) => [it, i]).sort((a, b) => b[0].h - a[0].h || a[1] - b[1]).map((a) => a[0]);
+  let x = 0, y = 0, rowH = 0; const fr = {};
+  for (const it of order) {
+    if (x + it.w > 1024) { x = 0; y += rowH + 1; rowH = 0; }
+    fr[it.name] = [x, y, it.w, it.h, it.ax, it.ay];
+    x += it.w + 1; rowH = Math.max(rowH, it.h);
+  }
+  const c = document.createElement("canvas"); c.width = 1024; c.height = Math.max(1, y + rowH);
+  const g = c.getContext("2d");
+  for (const it of items) { const p = fr[it.name]; g.putImageData(new ImageData(it.px, it.w, it.h), p[0], p[1]); }
+  return { canvas: c, fr };
+}
+const clampN = (v, lo, hi, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+/** script#monsters, as pack_monsters() builds it. */
+function packAll() {
+  const out = {};
+  for (const th of Object.keys(CASTLES)) {
+    const items = [], list = [];
+    for (const m of data.monsters) {
+      if (m.castle !== th) continue;
+      const frames = packFrames(m);
+      if (!frames) continue;
+      frames.forEach((f, i) => items.push({ name: `${m.id}_${i}`, ...f }));
+      list.push({ id: m.id, role: m.role, name: String(m.name || "").slice(0, 40), n: m.frames.length, fps: clampN(m.fps, 1, 30, 12), size: clampN(m.size, 0.25, 4, 1), w: clampN(m.weight, 0, 10, 1) });
+    }
+    if (!list.length) continue;
+    const { canvas, fr } = buildAtlas(items);
+    out[th] = { img: canvas.toDataURL("image/png"), fr, list };
+  }
+  return out;
+}
+
+/* ---------- files: the opened folder, or fetch when only served ---------- */
+async function handle(path, create) { let h = dir; const segs = path.split("/"); for (const s of segs.slice(0, -1)) h = await h.getDirectoryHandle(s, { create }); return h.getFileHandle(segs.at(-1), { create }); }
+async function readBlob(path) { if (dir) return (await handle(path)).getFile(); const r = await fetch(path + "?t=" + Date.now()); if (!r.ok) throw new Error(path + ": " + r.status); return r.blob(); }
+async function writeFile(path, body) { const w = await (await handle(path, true)).createWritable(); await w.write(body); await w.close(); }
+/** Raw RGBA of a PNG, without colour conversion, as Pillow reads it. */
+async function decode(blob) {
+  const bmp = await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+  const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height;
+  const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
+  return { img: c, w: c.width, h: c.height, px: g.getImageData(0, 0, c.width, c.height).data };
+}
+async function loadSheet(path) {
+  if (SHEETS[path] !== undefined) return SHEETS[path];
+  try { SHEETS[path] = await decode(PENDING[path] || (await readBlob("art-src/" + path))); } catch (e) { SHEETS[path] = null; console.warn("missing sheet", path); }
+  return SHEETS[path];
+}
+/** Every PNG under art-src/ in the open folder (not the gates or the emblem). */
+async function scanSheets() {
+  const found = [];
+  async function walk(h, pre) {
+    for await (const [name, e] of h.entries()) {
+      if (e.kind === "directory") { if (!pre && (name === "gates" || name === "last")) continue; await walk(e, pre + name + "/"); }
+      else if (/\.png$/i.test(name) && !(pre === "" && name === "emblem.png")) found.push(pre + name);
+    }
+  }
+  try { await walk(await dir.getDirectoryHandle("art-src"), ""); } catch (e) { /* no art-src */ }
+  return found;
+}
+async function load() {
+  data = JSON.parse(await (await readBlob("art-src/monsters.json")).text());
+  if (!data || !Array.isArray(data.monsters)) throw new Error("art-src/monsters.json has no monsters list");
+  data.sheets = data.sheets || {};
+  const html = await (await readBlob("index.html")).text();
+  const m = /<script id="art" type="application\/json">([\s\S]*?)<\/script>/.exec(html);
+  art = {};
+  if (m) for (const [th, a] of Object.entries(JSON.parse(m[1]))) { const im = new Image(); im.src = a.img; await im.decode().catch(() => {}); art[th] = { im, fr: a.fr }; }
+  for (const k in SHEETS) if (!PENDING[k]) delete SHEETS[k];
+  const paths = new Set([...Object.keys(data.sheets), ...data.monsters.flatMap((x) => x.frames.map((f) => f[0])), ...Object.keys(PENDING)]);
+  if (dir) for (const p of await scanSheets()) paths.add(p);
+  await Promise.all([...paths].map(loadSheet));
+  fillSheets();
+  if (!cur || !data.monsters.includes(cur)) cur = data.monsters.find((x) => x.castle === castle) || null;
+  pickSheet(cur && cur.frames[0] ? cur.frames[0][0] : Object.keys(SHEETS).find((p) => SHEETS[p]));
+  render();
+}
+
+/* ---------- editing ---------- */
+function push() { hist.push(JSON.stringify(data)); if (hist.length > 80) hist.shift(); dirty = true; status(); }
+function fillSheets() {
+  const sel = $("sheetSel"); sel.innerHTML = "";
+  for (const p of Object.keys(SHEETS).sort()) { const o = document.createElement("option"); o.value = p; o.textContent = p + (SHEETS[p] ? "" : " (missing)") + (PENDING[p] ? " (not saved)" : ""); sel.append(o); }
+  if (curSheet) sel.value = curSheet;
+}
+function pickSheet(p) {
+  curSheet = p || null; if (p) $("sheetSel").value = p;
+  const c = sheetCfg(p || "");
+  $("cw").value = c.cell[0]; $("ch").value = c.cell[1]; $("ox").value = c.offset[0]; $("oy").value = c.offset[1]; $("px").value = c.pixel;
+  drawSheet();
+}
+function setSheetCfg() {
+  if (!curSheet) return;
+  push();
+  data.sheets[curSheet] = { cell: [clampN($("cw").value, 4, 1024, CELL) | 0, clampN($("ch").value, 4, 1024, CELL) | 0], offset: [clampN($("ox").value, 0, 1024, 0) | 0, clampN($("oy").value, 0, 1024, 0) | 0], pixel: clampN($("px").value, 1, 8, 3) | 0 };
+  FRAMES.clear(); render();
+}
+const FRAMES = new Map(); // monster json -> packed frames (cache)
+function framesOf(m) {
+  const key = JSON.stringify([m.frames, m.frames.map((f) => data.sheets[f[0]])]);
+  if (!FRAMES.has(key)) FRAMES.set(key, packFrames(m));
+  return FRAMES.get(key);
+}
+function frameCanvas(f) { const c = document.createElement("canvas"); c.width = f.w; c.height = f.h; c.getContext("2d").putImageData(new ImageData(f.px, f.w, f.h), 0, 0); f.c = c; return c; }
+const canvasOf = (f) => f.c || frameCanvas(f);
+function problems() {
+  const out = [], ids = new Set();
+  for (const m of data.monsters) {
+    if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(m.id)) out.push(`"${m.id}": an id uses small letters, digits and dashes`);
+    if (ids.has(m.id)) out.push(`"${m.id}" is used twice`);
+    ids.add(m.id);
+    if (!m.frames.length) out.push(`${m.id} has no frames`);
+    else if (!framesOf(m)) out.push(`${m.id}: its frames are empty or its sheet is missing`);
+  }
+  for (const th of Object.keys(CASTLES)) for (const r of Object.keys(ROLES))
+    if (!data.monsters.some((m) => m.castle === th && m.role === r && m.weight > 0 && m.frames.length)) out.push(`${CASTLES[th]} has no ${ROLES[r].toLowerCase()} that appears`);
+  return out;
+}
+function render() {
+  const cs = $("castles"); cs.innerHTML = "";
+  for (const [th, label] of Object.entries(CASTLES)) {
+    const b = document.createElement("button"); b.className = "tab" + (th === castle ? " on" : ""); b.textContent = label; b.title = "Monsters of " + label;
+    b.onclick = () => { castle = th; cur = data.monsters.find((x) => x.castle === th) || null; if (cur && cur.frames[0]) pickSheet(cur.frames[0][0]); render(); };
+    cs.append(b);
+  }
+  const ml = $("mons"); ml.innerHTML = "";
+  for (const [r, label] of Object.entries(ROLES)) {
+    const h = document.createElement("h2"); h.innerHTML = `<span>${label}</span>`;
+    const add = document.createElement("button"); add.textContent = "+ New"; add.title = "A new " + label.toLowerCase() + " for this castle";
+    add.onclick = () => newMonster(r); h.append(add); ml.append(h);
+    for (const m of data.monsters.filter((x) => x.castle === castle && x.role === r)) {
+      const b = document.createElement("button"); b.className = (m === cur ? "cur " : "") + (m.weight > 0 ? "" : "off");
+      const fr = framesOf(m), th = document.createElement("canvas");
+      if (fr) { const c = canvasOf(fr[0]); th.width = c.width; th.height = c.height; th.getContext("2d").drawImage(c, 0, 0); }
+      const t = document.createElement("span"); t.textContent = m.name || m.id;
+      const sm = document.createElement("small"); sm.textContent = `${m.id} · ${m.frames.length} frames${m.weight > 0 ? "" : " · off"}`; t.append(sm);
+      b.append(th, t); b.title = m.id;
+      b.onclick = () => { cur = m; if (m.frames[0]) pickSheet(m.frames[0][0]); render(); };
+      ml.append(b);
+    }
+  }
+  const has = !!cur;
+  for (const id of ["mid", "mname", "mrole", "mfps", "msize", "mw", "dup", "del", "try"]) $(id).disabled = !has;
+  if (has) {
+    $("mid").value = cur.id; $("mname").value = cur.name || ""; $("mrole").value = cur.role;
+    $("mfps").value = cur.fps; $("ofps").textContent = cur.fps + "/s";
+    $("msize").value = cur.size; $("osize").textContent = "×" + Number(cur.size).toFixed(2);
+    $("mw").value = cur.weight; $("ow").textContent = cur.weight > 0 ? "×" + cur.weight : "off";
+  }
+  drawStrip(); drawSheet();
+  const p = problems(); $("err").textContent = p.length ? "To fix before saving: " + p.slice(0, 4).join(" · ") + (p.length > 4 ? ` (and ${p.length - 4} more)` : "") : "";
+  status();
+}
+function drawStrip() {
+  const s = $("strip"); s.innerHTML = "";
+  if (!cur) return;
+  const fr = framesOf(cur);
+  cur.frames.forEach((f, i) => {
+    const d = document.createElement("div"); d.className = "fr";
+    const c = document.createElement("canvas");
+    if (fr && fr[i]) { const src = canvasOf(fr[i]); c.width = src.width; c.height = src.height; c.getContext("2d").drawImage(src, 0, 0); } else { c.width = c.height = 8; }
+    const btns = document.createElement("div");
+    for (const [t, title, fn] of [["◀", "Move earlier", () => mv(i, -1)], ["▶", "Move later", () => mv(i, 1)], ["✕", "Remove this frame", () => { push(); cur.frames.splice(i, 1); render(); }]]) {
+      const b = document.createElement("button"); b.textContent = t; b.title = title; b.onclick = fn; btns.append(b);
+    }
+    const sm = document.createElement("small"); sm.textContent = `${i + 1} · ${f[0].split("/").pop()} ${f[1]},${f[2]}`;
+    d.append(c, btns, sm); s.append(d);
+  });
+  if (!cur.frames.length) s.innerHTML = '<p class="hint">No frames yet: click cells in the sheet above.</p>';
+}
+function mv(i, d) { const j = i + d; if (j < 0 || j >= cur.frames.length) return; push(); [cur.frames[i], cur.frames[j]] = [cur.frames[j], cur.frames[i]]; render(); }
+function drawSheet() {
+  const c = $("sheet"), s = curSheet && SHEETS[curSheet], z = +$("zoom").value;
+  if (!s) { c.width = c.height = 10; return; }
+  c.width = Math.round(s.w * z); c.height = Math.round(s.h * z);
+  const g = c.getContext("2d"); g.imageSmoothingEnabled = z < 1; g.drawImage(s.img, 0, 0, c.width, c.height);
+  const { cell: [cw, ch], offset: [ox, oy] } = sheetCfg(curSheet);
+  g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 1;
+  for (let x = ox; x <= s.w; x += cw) { g.beginPath(); g.moveTo(x * z + 0.5, oy * z); g.lineTo(x * z + 0.5, c.height); g.stroke(); }
+  for (let y = oy; y <= s.h; y += ch) { g.beginPath(); g.moveTo(ox * z, y * z + 0.5); g.lineTo(c.width, y * z + 0.5); g.stroke(); }
+  if (!cur) return;
+  g.font = "bold 14px system-ui"; g.textBaseline = "top";
+  cur.frames.forEach((f, i) => {
+    if (f[0] !== curSheet) return;
+    const x = (ox + f[1] * cw) * z, y = (oy + f[2] * ch) * z;
+    g.strokeStyle = "#f2c14e"; g.lineWidth = 3; g.strokeRect(x + 1.5, y + 1.5, cw * z - 3, ch * z - 3);
+    g.fillStyle = "#000c"; g.fillRect(x + 3, y + 3 + 0, 22, 18); g.fillStyle = "#f2c14e"; g.fillText(String(i + 1), x + 6, y + 5);
+  });
+}
+function cellAt(ev) {
+  const s = SHEETS[curSheet], c = $("sheet"), r = c.getBoundingClientRect(), z = +$("zoom").value;
+  const { cell: [cw, ch], offset: [ox, oy] } = sheetCfg(curSheet);
+  const x = (ev.clientX - r.left) / z - ox, y = (ev.clientY - r.top) / z - oy;
+  if (!s || x < 0 || y < 0) return null;
+  return [Math.floor(x / cw), Math.floor(y / ch), Math.floor((s.w - ox) / cw), Math.floor((s.h - oy) / ch)];
+}
+$("sheet").addEventListener("click", (ev) => {
+  if (!cur || !curSheet) return tip("Pick or add a monster first");
+  const at = cellAt(ev); if (!at) return;
+  const [col, row, cols, rows] = at;
+  if (col >= cols || row >= rows) return;
+  push();
+  if (ev.altKey) { cur.frames = cur.frames.filter((f) => !(f[0] === curSheet && f[1] === col && f[2] === row)); return render(); }
+  if (ev.shiftKey) { // the cell and the rest of its row, stopping at the first empty cell
+    for (let c = col; c < cols; c++) { const [w, h, px] = cellPx(curSheet, c, row); if (!bboxPx(w, h, px)) break; cur.frames.push([curSheet, c, row]); }
+  } else cur.frames.push([curSheet, col, row]);
+  render();
+});
+function newMonster(role, from) {
+  push();
+  const base = (from ? from.id.replace(/-\d+$/, "") : `${castle}-${role}`).slice(0, 36);
+  let n = 1; while (data.monsters.some((m) => m.id === `${base}-${n}`)) n++;
+  const m = from ? JSON.parse(JSON.stringify(from)) : { castle, role, name: "", frames: [], fps: role === "ghost" ? 7 : 12, size: 1, weight: 1 };
+  Object.assign(m, { id: `${base}-${n}`, castle, role: from ? from.role : role });
+  if (from) m.name = (from.name || from.id) + " (copy)";
+  data.monsters.push(m); cur = m; render();
+  tip(from ? "Copied: change its frames, or keep both" : "New monster: now click its frames in a sheet");
+}
+$("dup").onclick = () => cur && newMonster(cur.role, cur);
+$("del").onclick = () => {
+  if (!cur) return;
+  if (!$("del").dataset.armed) { $("del").dataset.armed = "1"; $("del").textContent = "Sure?"; tip(`Press again to delete ${cur.id}`); setTimeout(() => { delete $("del").dataset.armed; $("del").textContent = "Delete"; }, 2500); return; }
+  delete $("del").dataset.armed; $("del").textContent = "Delete";
+  push(); data.monsters.splice(data.monsters.indexOf(cur), 1); cur = data.monsters.find((x) => x.castle === castle) || null; render();
+};
+$("mid").onchange = () => { push(); cur.id = $("mid").value.trim().toLowerCase(); render(); };
+$("mname").onchange = () => { push(); cur.name = $("mname").value.trim(); render(); };
+$("mrole").onchange = () => { push(); cur.role = $("mrole").value; render(); };
+for (const [id, key] of [["mfps", "fps"], ["msize", "size"], ["mw", "weight"]]) {
+  $(id).onpointerdown = () => push();
+  $(id).oninput = () => { cur[key] = +$(id).value; dirty = true; render(); };
+  $(id).onkeydown = () => push();
+}
+for (const id of ["cw", "ch", "ox", "oy", "px"]) $(id).onchange = setSheetCfg;
+$("sheetSel").onchange = () => pickSheet($("sheetSel").value);
+$("zoom").onchange = drawSheet;
+$("import").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const f = $("file").files[0]; $("file").value = "";
+  if (!f) return;
+  const name = "custom/" + f.name.replace(/\.png$/i, "").normalize("NFKD").replace(/[^\w-]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase().slice(0, 40) + ".png";
+  try {
+    PENDING[name] = new Blob([await f.arrayBuffer()], { type: "image/png" }); delete SHEETS[name]; // a copy: the picked file may move or vanish before saving
+    const s = await loadSheet(name);
+    if (!s) throw new Error("not a PNG I can read");
+    push();
+    let cell = 256; for (const c of [256, 192, 128, 96, 64, 48, 32, 24, 16]) if (s.w % c === 0 && s.h % c === 0) { cell = c; break; }
+    data.sheets[name] = { cell: [cell, cell], offset: [0, 0], pixel: cell >= 192 ? 3 : 1 };
+    fillSheets(); pickSheet(name); render();
+    tip(`Imported as art-src/${name}: check the cell size and pixel size, then save`);
+  } catch (e) { delete PENDING[name]; tip("Could not import: " + e.message); }
+};
+$("undo").onclick = () => { if (!hist.length) return; const id = cur && cur.id; data = JSON.parse(hist.pop()); cur = data.monsters.find((m) => m.id === id) || data.monsters.find((m) => m.castle === castle) || null; FRAMES.clear(); pickSheet(curSheet); render(); };
+
+/* ---------- preview: the monster running on its castle's grass, as big as in the game ---------- */
+function drawPrev(t) {
+  requestAnimationFrame(drawPrev);
+  const c = $("prev"), g = c.getContext("2d"), W = c.width, H = c.height, Z = 2;
+  g.imageSmoothingEnabled = false;
+  const a = art && art[castle];
+  if (a && a.fr.grass) { const f = a.fr.grass; for (let y = 0; y < H; y += f[3] * Z) for (let x = 0; x < W; x += f[2] * Z) g.drawImage(a.im, f[0], f[1], f[2], f[3], x, y, f[2] * Z, f[3] * Z); }
+  else { g.fillStyle = "#3f5a2e"; g.fillRect(0, 0, W, H); }
+  if (!cur || !data) return;
+  const feet = H - 30;
+  const draw = (m, x, alpha) => {
+    const fr = framesOf(m); if (!fr) return null;
+    const f = fr[Math.floor((t / 1000) * m.fps) % fr.length], src = canvasOf(f);
+    const s = Z * 0.85 * (m.role === "boss" ? 1.45 : 1) * (m.size || 1) / 1; // the game: persp ≈ 0.85 mid-field, at screen scale 1
+    g.globalAlpha = alpha * 0.26; g.fillStyle = "#000"; g.beginPath(); g.ellipse(x, feet - 2, f.w * s * 0.34, 5, 0, 0, 7); g.fill();
+    g.globalAlpha = alpha; g.drawImage(src, x - f.ax * s, feet - f.ay * s, f.w * s, f.h * s); g.globalAlpha = 1;
+    return f;
+  };
+  const ref = data.monsters.find((m) => m.id === `${castle}-${cur.role}` && m !== cur) || data.monsters.find((m) => m.castle === castle && m.role === cur.role && m !== cur);
+  if (ref) draw(ref, W * 0.27, 0.45);
+  const f = draw(cur, ref ? W * 0.7 : W / 2, 1);
+  g.strokeStyle = "rgba(255,255,255,.25)"; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(0, feet + 0.5); g.lineTo(W, feet + 0.5); g.stroke(); g.setLineDash([]);
+  $("pinfo").textContent = f ? `Packed frame: ${f.w}×${f.h} px.` : "";
+}
+for (const [r, label] of Object.entries(ROLES)) { const o = document.createElement("option"); o.value = r; o.textContent = label; $("mrole").append(o); }
+
+/* ---------- saving ---------- */
+/** monsters.json with each frame list on one line, like the Python default. */
+function monstersText() {
+  return JSON.stringify(data, null, 1).replace(/\[\s*"([^"]+)",\s*(\d+),\s*(\d+)\s*\]/g, '["$1", $2, $3]')
+    .replace(/"frames": \[\s*((?:\["[^"]+", \d+, \d+\],?\s*)*)\]/g, (_, l) => `"frames": [${l.replace(/\s+/g, " ").trim()}]`)
+    .replace(/"(cell|offset)": \[\s*(\d+),\s*(\d+)\s*\]/g, '"$1": [$2, $3]') + "\n";
+}
+async function save() {
+  if (!dir) { tip("Open the folder first"); return $("open").onclick(); }
+  const p = problems();
+  if (p.length) return tip("Not saved: " + p[0]);
+  try {
+    status(); $("status").textContent = "Packing…";
+    for (const [path, blob] of Object.entries(PENDING)) { await writeFile("art-src/" + path, blob); delete PENDING[path]; }
+    await writeFile("art-src/monsters.json", monstersText());
+    const html = await (await (await handle("index.html")).getFile()).text(), blob = JSON.stringify(packAll());
+    const re = /(<script id="monsters" type="application\/json">)([\s\S]*?)(<\/script>)/;
+    if (!re.test(html)) throw new Error("index.html has no script#monsters: run tools/pack_sheets.py once");
+    await writeFile("index.html", html.replace(re, (_, a, b, c) => a + blob + c));
+    dirty = false; fillSheets(); status(); tip("Saved monsters.json and packed the monsters into index.html");
+  } catch (e) { status(); tip("Could not save: " + e.message); }
+}
+$("save").onclick = save;
+$("try").onclick = () => { if (!cur) return; if (dirty) tip("Showing the last saved version: save to try your changes"); window.open("index.html?monster=" + encodeURIComponent(cur.id), "coh-try"); };
+addEventListener("keydown", (e) => {
+  if (!(e.metaKey || e.ctrlKey)) return;
+  if (e.key === "s") { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); save(); } // saves from anywhere, after the field being typed in commits
+  else if (e.key === "z" && !(e.target.tagName === "INPUT" && e.target.type === "text")) { e.preventDefault(); $("undo").onclick(); } // in a text field, ⌘Z undoes the typing
+});
+addEventListener("beforeunload", (e) => { if (dirty) e.preventDefault(); });
+/** Uses a folder handle: the picker, or (in tests) any directory handle such as the browser's private storage. */
+async function useDir(h) {
+  try { await (await h.getDirectoryHandle("art-src")).getFileHandle("monsters.json"); await h.getFileHandle("index.html"); }
+  catch (e) { return tip("That folder has no index.html and art-src/monsters.json: pick the repository folder"), false; }
+  dir = h; const keep = dirty ? JSON.stringify(data) : null, id = cur && cur.id;
+  await load();
+  if (keep) { data = JSON.parse(keep); cur = data.monsters.find((m) => m.id === id) || cur; render(); }
+  tip("Folder open: saving writes into it"); return true;
+}
+$("open").onclick = async () => {
+  if (!window.showDirectoryPicker) return tip("This browser can't save into folders: use Chrome or Edge on a computer");
+  try { await useDir(await window.showDirectoryPicker({ id: "callofhangul", mode: "readwrite" })); }
+  catch (e) { if (e.name !== "AbortError") tip(e.message); }
+};
+window.EDITOR = { useDir, packAll, packFrames, get data() { return data; }, SHEETS, save, render, select: (id) => { cur = data.monsters.find((m) => m.id === id); render(); } };
+load().then(() => { status(); requestAnimationFrame(drawPrev); })
+  .catch((e) => { $("status").textContent = "Could not read the project: " + e.message + " (serve the repository folder, or open it)"; });
+</script>
+</body>
+</html>
