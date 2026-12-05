@@ -1,0 +1,247 @@
+{
+ "about": "Call of Hangul monsters. Edit with editor.html, or by hand and run tools/pack_sheets.py art-src. frames are [sheet, column, row] cells of the sheet's grid.",
+ "sheets": {
+  "joseon/sheet-a-units.png": {
+   "cell": [256, 256],
+   "offset": [0, 0],
+   "pixel": 3
+  },
+  "joseon/sheet-b-boss-and-castle.png": {
+   "cell": [256, 256],
+   "offset": [0, 0],
+   "pixel": 3
+  },
+  "spanish-castillo/sheet-a-units.png": {
+   "cell": [256, 256],
+   "offset": [0, 0],
+   "pixel": 3
+  },
+  "spanish-castillo/sheet-b-boss-and-castle.png": {
+   "cell": [256, 256],
+   "offset": [0, 0],
+   "pixel": 3
+  },
+  "english-coastal-fortress/sheet-a-units.png": {
+   "cell": [256, 256],
+   "offset": [0, 0],
+   "pixel": 3
+  },
+  "english-coastal-fortress/sheet-b-boss-and-castle.png": {
+   "cell": [256, 256],
+   "offset": [0, 0],
+   "pixel": 3
+  },
+  "japanese-castle/sheet-a-units.png": {
+   "cell": [256, 256],
+   "offset": [0, 0],
+   "pixel": 3
+  },
+  "japanese-castle/sheet-b-boss-and-castle.png": {
+   "cell": [256, 256],
+   "offset": [0, 0],
+   "pixel": 3
+  }
+ },
+ "monsters": [
+  {
+   "id": "ko-dokkaebi",
+   "castle": "ko",
+   "role": "dokkaebi",
+   "name": "도깨비",
+   "frames": [["joseon/sheet-a-units.png", 0, 0], ["joseon/sheet-a-units.png", 1, 0], ["joseon/sheet-a-units.png", 2, 0], ["joseon/sheet-a-units.png", 3, 0], ["joseon/sheet-a-units.png", 4, 0], ["joseon/sheet-a-units.png", 5, 0]],
+   "fps": 12,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "ko-tiger",
+   "castle": "ko",
+   "role": "tiger",
+   "name": "호랑이",
+   "frames": [["joseon/sheet-a-units.png", 0, 1], ["joseon/sheet-a-units.png", 1, 1], ["joseon/sheet-a-units.png", 2, 1], ["joseon/sheet-a-units.png", 3, 1], ["joseon/sheet-a-units.png", 4, 1], ["joseon/sheet-a-units.png", 5, 1]],
+   "fps": 12,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "ko-reaper",
+   "castle": "ko",
+   "role": "reaper",
+   "name": "저승사자",
+   "frames": [["joseon/sheet-a-units.png", 0, 2], ["joseon/sheet-a-units.png", 1, 2], ["joseon/sheet-a-units.png", 2, 2], ["joseon/sheet-a-units.png", 3, 2], ["joseon/sheet-a-units.png", 4, 2], ["joseon/sheet-a-units.png", 5, 2]],
+   "fps": 12,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "ko-ghost",
+   "castle": "ko",
+   "role": "ghost",
+   "name": "귀신",
+   "frames": [["joseon/sheet-a-units.png", 0, 3], ["joseon/sheet-a-units.png", 1, 3], ["joseon/sheet-a-units.png", 2, 3], ["joseon/sheet-a-units.png", 3, 3], ["joseon/sheet-a-units.png", 4, 3], ["joseon/sheet-a-units.png", 5, 3]],
+   "fps": 7,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "ko-boss",
+   "castle": "ko",
+   "role": "boss",
+   "name": "구미호",
+   "frames": [["joseon/sheet-b-boss-and-castle.png", 0, 0], ["joseon/sheet-b-boss-and-castle.png", 1, 0], ["joseon/sheet-b-boss-and-castle.png", 2, 0], ["joseon/sheet-b-boss-and-castle.png", 3, 0], ["joseon/sheet-b-boss-and-castle.png", 4, 0], ["joseon/sheet-b-boss-and-castle.png", 5, 0]],
+   "fps": 12,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "es-dokkaebi",
+   "castle": "es",
+   "role": "dokkaebi",
+   "name": "trasgo",
+   "frames": [["spanish-castillo/sheet-a-units.png", 0, 0], ["spanish-castillo/sheet-a-units.png", 1, 0], ["spanish-castillo/sheet-a-units.png", 2, 0], ["spanish-castillo/sheet-a-units.png", 3, 0], ["spanish-castillo/sheet-a-units.png", 4, 0], ["spanish-castillo/sheet-a-units.png", 5, 0]],
+   "fps": 12,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "es-tiger",
+   "castle": "es",
+   "role": "tiger",
+   "name": "lobo",
+   "frames": [["spanish-castillo/sheet-a-units.png", 0, 1], ["spanish-castillo/sheet-a-units.png", 1, 1], ["spanish-castillo/sheet-a-units.png", 2, 1], ["spanish-castillo/sheet-a-units.png", 3, 1], ["spanish-castillo/sheet-a-units.png", 4, 1], ["spanish-castillo/sheet-a-units.png", 5, 1]],
+   "fps": 12,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "es-reaper",
+   "castle": "es",
+   "role": "reaper",
+   "name": "ojáncano",
+   "frames": [["spanish-castillo/sheet-a-units.png", 0, 2], ["spanish-castillo/sheet-a-units.png", 1, 2], ["spanish-castillo/sheet-a-units.png", 2, 2], ["spanish-castillo/sheet-a-units.png", 3, 2], ["spanish-castillo/sheet-a-units.png", 4, 2], ["spanish-castillo/sheet-a-units.png", 5, 2]],
+   "fps": 12,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "es-ghost",
+   "castle": "es",
+   "role": "ghost",
+   "name": "meiga",
+   "frames": [["spanish-castillo/sheet-a-units.png", 0, 3], ["spanish-castillo/sheet-a-units.png", 1, 3], ["spanish-castillo/sheet-a-units.png", 2, 3], ["spanish-castillo/sheet-a-units.png", 3, 3], ["spanish-castillo/sheet-a-units.png", 4, 3], ["spanish-castillo/sheet-a-units.png", 5, 3]],
+   "fps": 7,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "es-boss",
+   "castle": "es",
+   "role": "boss",
+   "name": "Cuélebre",
+   "frames": [["spanish-castillo/sheet-b-boss-and-castle.png", 0, 0], ["spanish-castillo/sheet-b-boss-and-castle.png", 1, 0], ["spanish-castillo/sheet-b-boss-and-castle.png", 2, 0], ["spanish-castillo/sheet-b-boss-and-castle.png", 3, 0], ["spanish-castillo/sheet-b-boss-and-castle.png", 4, 0], ["spanish-castillo/sheet-b-boss-and-castle.png", 5, 0]],
+   "fps": 12,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "en-dokkaebi",
+   "castle": "en",
+   "role": "dokkaebi",
+   "name": "pirate",
+   "frames": [["english-coastal-fortress/sheet-a-units.png", 0, 0], ["english-coastal-fortress/sheet-a-units.png", 1, 0], ["english-coastal-fortress/sheet-a-units.png", 2, 0], ["english-coastal-fortress/sheet-a-units.png", 3, 0], ["english-coastal-fortress/sheet-a-units.png", 4, 0], ["english-coastal-fortress/sheet-a-units.png", 5, 0]],
+   "fps": 12,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "en-tiger",
+   "castle": "en",
+   "role": "tiger",
+   "name": "pirate monkey",
+   "frames": [["english-coastal-fortress/sheet-a-units.png", 0, 1], ["english-coastal-fortress/sheet-a-units.png", 1, 1], ["english-coastal-fortress/sheet-a-units.png", 2, 1], ["english-coastal-fortress/sheet-a-units.png", 3, 1], ["english-coastal-fortress/sheet-a-units.png", 4, 1], ["english-coastal-fortress/sheet-a-units.png", 5, 1]],
+   "fps": 12,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "en-reaper",
+   "castle": "en",
+   "role": "reaper",
+   "name": "brute",
+   "frames": [["english-coastal-fortress/sheet-a-units.png", 0, 2], ["english-coastal-fortress/sheet-a-units.png", 1, 2], ["english-coastal-fortress/sheet-a-units.png", 2, 2], ["english-coastal-fortress/sheet-a-units.png", 3, 2], ["english-coastal-fortress/sheet-a-units.png", 4, 2], ["english-coastal-fortress/sheet-a-units.png", 5, 2]],
+   "fps": 12,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "en-ghost",
+   "castle": "en",
+   "role": "ghost",
+   "name": "ghost pirate",
+   "frames": [["english-coastal-fortress/sheet-a-units.png", 0, 3], ["english-coastal-fortress/sheet-a-units.png", 1, 3], ["english-coastal-fortress/sheet-a-units.png", 2, 3], ["english-coastal-fortress/sheet-a-units.png", 3, 3], ["english-coastal-fortress/sheet-a-units.png", 4, 3], ["english-coastal-fortress/sheet-a-units.png", 5, 3]],
+   "fps": 7,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "en-boss",
+   "castle": "en",
+   "role": "boss",
+   "name": "Pirate Captain",
+   "frames": [["english-coastal-fortress/sheet-b-boss-and-castle.png", 0, 0], ["english-coastal-fortress/sheet-b-boss-and-castle.png", 1, 0], ["english-coastal-fortress/sheet-b-boss-and-castle.png", 2, 0], ["english-coastal-fortress/sheet-b-boss-and-castle.png", 3, 0], ["english-coastal-fortress/sheet-b-boss-and-castle.png", 4, 0], ["english-coastal-fortress/sheet-b-boss-and-castle.png", 5, 0]],
+   "fps": 12,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "ja-dokkaebi",
+   "castle": "ja",
+   "role": "dokkaebi",
+   "name": "barbarian",
+   "frames": [["japanese-castle/sheet-a-units.png", 0, 0], ["japanese-castle/sheet-a-units.png", 1, 0], ["japanese-castle/sheet-a-units.png", 2, 0], ["japanese-castle/sheet-a-units.png", 3, 0], ["japanese-castle/sheet-a-units.png", 4, 0], ["japanese-castle/sheet-a-units.png", 5, 0]],
+   "fps": 12,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "ja-tiger",
+   "castle": "ja",
+   "role": "tiger",
+   "name": "wolf",
+   "frames": [["japanese-castle/sheet-a-units.png", 0, 1], ["japanese-castle/sheet-a-units.png", 1, 1], ["japanese-castle/sheet-a-units.png", 2, 1], ["japanese-castle/sheet-a-units.png", 3, 1], ["japanese-castle/sheet-a-units.png", 4, 1], ["japanese-castle/sheet-a-units.png", 5, 1]],
+   "fps": 12,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "ja-reaper",
+   "castle": "ja",
+   "role": "reaper",
+   "name": "berserker",
+   "frames": [["japanese-castle/sheet-a-units.png", 0, 2], ["japanese-castle/sheet-a-units.png", 1, 2], ["japanese-castle/sheet-a-units.png", 2, 2], ["japanese-castle/sheet-a-units.png", 3, 2], ["japanese-castle/sheet-a-units.png", 4, 2], ["japanese-castle/sheet-a-units.png", 5, 2]],
+   "fps": 12,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "ja-ghost",
+   "castle": "ja",
+   "role": "ghost",
+   "name": "shaman",
+   "frames": [["japanese-castle/sheet-a-units.png", 0, 3], ["japanese-castle/sheet-a-units.png", 1, 3], ["japanese-castle/sheet-a-units.png", 2, 3], ["japanese-castle/sheet-a-units.png", 3, 3], ["japanese-castle/sheet-a-units.png", 4, 3], ["japanese-castle/sheet-a-units.png", 5, 3]],
+   "fps": 7,
+   "size": 1,
+   "weight": 1
+  },
+  {
+   "id": "ja-boss",
+   "castle": "ja",
+   "role": "boss",
+   "name": "warlord",
+   "frames": [["japanese-castle/sheet-b-boss-and-castle.png", 0, 0], ["japanese-castle/sheet-b-boss-and-castle.png", 1, 0], ["japanese-castle/sheet-b-boss-and-castle.png", 2, 0], ["japanese-castle/sheet-b-boss-and-castle.png", 3, 0], ["japanese-castle/sheet-b-boss-and-castle.png", 4, 0], ["japanese-castle/sheet-b-boss-and-castle.png", 5, 0]],
+   "fps": 12,
+   "size": 1,
+   "weight": 1
+  }
+ ]
+}

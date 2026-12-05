@@ -1,10 +1,19 @@
 #!/usr/bin/env python3
-"""Packs castle sprite sheets into Call of Hangul's index.html (script#art).
+"""Packs castle sprite sheets into Call of Hangul's index.html: the scenery into script#art,
+the monsters (listed in SHEETS_DIR/monsters.json) into script#monsters.
 
 Each castle has two 1536x1024 sheets on solid magenta, 6 x 4 cells of 256 px:
   A (units):  rows = basic, fast, heavy, spirit; 6 animation frames each.
   B (castle): row 1 boss (6 frames); row 2 archer idle/nock/draw/release, arrow, banner;
               row 3 tower, wall segment, tree, tree, rock, bush; row 4 grass tile, path tile, 4 poof frames.
+
+Gates: SHEETS_DIR/gates/<castle>.png holds three gate states side by side on magenta (open, half open,
+closed), packed as gate_0, gate_1, gate_2. SHEETS_DIR/emblem.png, the title logo, goes into script#emblem.
+
+Monsters are data: art-src/monsters.json lists each one (castle, role, frames as [sheet, column, row]
+cells of any PNG under SHEETS_DIR, fps, size, weight) and each sheet's grid and pixel size. editor.html
+edits it and packs the monsters itself, with the same recipe as pack_monster() below, so the two agree
+pixel for pixel. Without monsters.json, the castles' own unit rows are used.
 
 Usage: python3 tools/pack_sheets.py SHEETS_DIR [index.html | out.json] [--small]
 --small packs 256-colour atlases (about a third of the size); the default keeps full colour.
@@ -111,14 +120,184 @@ def single(sheet, col, row, name, pk, anchor="bottom"):
     pk.add(name, img, img.width // 2, img.height - 1 if anchor == "bottom" else img.height // 2)
 
 
-def pack_castle(folder):
+ROLES = ("dokkaebi", "ghost", "tiger", "reaper", "boss")
+
+
+def rgba_bytes(img):
+    img = img.convert("RGBA")
+    return img.width, img.height, bytearray(img.tobytes())
+
+
+def key_px(w, h, px):
+    """The same magenta key as key_magenta, on raw RGBA bytes (editor.html does exactly this)."""
+    for i in range(0, w * h * 4, 4):
+        r, g, b = px[i], px[i + 1], px[i + 2]
+        if r > 150 and b > 150 and g < 110 and r - g > 70 and b - g > 70:
+            px[i] = px[i + 1] = px[i + 2] = px[i + 3] = 0
+
+
+def bbox_px(w, h, px):
+    x0, y0, x1, y1 = w, h, -1, -1
+    for y in range(h):
+        row = y * w * 4
+        for x in range(w):
+            if px[row + x * 4 + 3]:
+                if x < x0: x0 = x
+                if x > x1: x1 = x
+                if y < y0: y0 = y
+                y1 = y
+    return None if x1 < 0 else (x0, y0, x1 + 1, y1 + 1)
+
+
+def shrink_px(w, h, px, k):
+    """k x k blocks to one pixel: colour averaged by alpha, alpha cut to 0 or 255 (kept when the block's
+    average alpha is 120 or more). Integer arithmetic only, so editor.html gets the same pixels."""
+    ow, oh = max(1, round(w / k)), max(1, round(h / k))
+    out = bytearray(ow * oh * 4)
+    for oy in range(oh):
+        for ox in range(ow):
+            sa = sr = sg = sb = n = 0
+            for y in range(oy * k, min(h, oy * k + k)):
+                for x in range(ox * k, min(w, ox * k + k)):
+                    i = (y * w + x) * 4
+                    a = px[i + 3]
+                    n += 1; sa += a; sr += px[i] * a; sg += px[i + 1] * a; sb += px[i + 2] * a
+            if n and sa >= 120 * n:
+                o = (oy * ow + ox) * 4
+                out[o] = (sr + sa // 2) // sa; out[o + 1] = (sg + sa // 2) // sa; out[o + 2] = (sb + sa // 2) // sa; out[o + 3] = 255
+    return ow, oh, out
+
+
+def pack_monster(src, data, m, pk, cache):
+    """A monster's frames: each grid cell keyed, all cropped to their common box (feet stay put), shrunk by the sheet's pixel size."""
+    frames = []
+    for sheet, col, row in m["frames"]:
+        if sheet not in cache:
+            path = src / sheet
+            cache[sheet] = rgba_bytes(Image.open(path)) if path.exists() else None
+            if cache[sheet] is None: print("  missing sheet", sheet)
+        got = cache[sheet]
+        if not got: return False
+        cfg = data.get("sheets", {}).get(sheet, {})
+        cw, ch = cfg.get("cell", [CELL, CELL]); ox, oy = cfg.get("offset", [0, 0])
+        W, H, PX = got
+        x0, y0 = ox + col * cw, oy + row * ch
+        px = bytearray(cw * ch * 4)
+        for y in range(ch):
+            sy = y0 + y
+            if 0 <= sy < H:
+                for x in range(cw):
+                    sx = x0 + x
+                    if 0 <= sx < W:
+                        i, o = (sy * W + sx) * 4, (y * cw + x) * 4
+                        px[o:o + 4] = PX[i:i + 4]
+        key_px(cw, ch, px)
+        frames.append(px)
+    boxes = [b for b in (bbox_px(cw, ch, f) for f in frames) if b]
+    if not boxes: return False
+    bx0, by0, bx1, by1 = min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
+    bw, bh = bx1 - bx0, by1 - by0
+    k = max(1, int(data.get("sheets", {}).get(m["frames"][0][0], {}).get("pixel", 3)))
+    for f, px in enumerate(frames):
+        crop = bytearray(bw * bh * 4)
+        for y in range(bh):
+            i = ((by0 + y) * cw + bx0) * 4
+            crop[y * bw * 4:(y + 1) * bw * 4] = px[i:i + bw * 4]
+        ow, oh, out = shrink_px(bw, bh, crop, k)
+        pk.add(f"{m['id']}_{f}", Image.frombytes("RGBA", (ow, oh), bytes(out)), ow // 2, oh - 1)
+    return True
+
+
+def vet_monster(m):
+    ok = isinstance(m, dict) and isinstance(m.get("id"), str) and m.get("castle") in CASTLES and m.get("role") in ROLES and isinstance(m.get("frames"), list) and m["frames"]
+    return ok and all(isinstance(f, list) and len(f) == 3 and isinstance(f[0], str) and ".." not in f[0] for f in m["frames"])
+
+
+def encode(atlas):
+    bio = io.BytesIO()
+    if SMALL:  # 255 colours + transparency: about a third of the size
+        alpha = atlas.getchannel("A")
+        pal = atlas.convert("RGB").quantize(colors=255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        pal.putpalette(pal.getpalette()[:255 * 3] + [0, 0, 0])
+        pal.paste(255, mask=alpha.point(lambda a: 255 if a < 128 else 0))
+        pal.save(bio, "PNG", optimize=True, transparency=255)
+    else:
+        atlas.save(bio, "PNG", optimize=True)
+    return "data:image/png;base64," + base64.b64encode(bio.getvalue()).decode()
+
+
+def default_monsters():
+    mons = []
+    for th, folder in CASTLES.items():
+        a, b = f"{folder}/sheet-a-units.png", f"{folder}/sheet-b-boss-and-castle.png"
+        for row, role in enumerate(UNIT_ROWS):
+            mons.append({"id": f"{th}-{role}", "castle": th, "role": role, "frames": [[a, c, row] for c in range(6)], "fps": 7 if role == "ghost" else 12, "size": 1, "weight": 1})
+        mons.append({"id": f"{th}-boss", "castle": th, "role": "boss", "frames": [[b, c, 0] for c in range(6)], "fps": 12, "size": 1, "weight": 1})
+    return {"sheets": {}, "monsters": mons}
+
+
+def pack_monsters(src):
+    """script#monsters: per castle, one atlas with every monster's frames, and the list the game picks from."""
+    path = src / "monsters.json"
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else default_monsters()
+    out, cache = {}, {}
+    for th in CASTLES:
+        pk, lst = Packer(), []
+        for m in data.get("monsters", []):
+            if not vet_monster(m) or m["castle"] != th: continue
+            if pack_monster(src, data, m, pk, cache):
+                lst.append({"id": m["id"], "role": m["role"], "name": str(m.get("name", ""))[:40], "n": len(m["frames"]),
+                            "fps": max(1, min(30, float(m.get("fps", 12)))), "size": max(0.25, min(4, float(m.get("size", 1)))), "w": max(0, min(10, float(m.get("weight", 1))))})
+        if lst:
+            atlas, placed = pk.build()
+            out[th] = {"img": encode(atlas), "fr": placed, "list": lst}
+            print(th, len(lst), "monsters,", len(out[th]["img"]) // 1024, "KB")
+    return out
+
+
+def pack_gate(path, pk):
+    """Three equal cells (open, half open, closed), keyed, cropped to their common box, 4 source px to 1."""
+    w, h, px = rgba_bytes(Image.open(path))
+    cw = w // 3
+    cells = []
+    for i in range(3):
+        c = bytearray(cw * h * 4)
+        for y in range(h):
+            a = (y * w + i * cw) * 4
+            c[y * cw * 4:(y + 1) * cw * 4] = px[a:a + cw * 4]
+        key_px(cw, h, c)
+        cells.append(c)
+    boxes = [b for b in (bbox_px(cw, h, c) for c in cells) if b]
+    x0, y0, x1, y1 = min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)
+    bw, bh = x1 - x0, y1 - y0
+    for i, c in enumerate(cells):
+        crop = bytearray(bw * bh * 4)
+        for y in range(bh):
+            a = ((y0 + y) * cw + x0) * 4
+            crop[y * bw * 4:(y + 1) * bw * 4] = c[a:a + bw * 4]
+        ow, oh, out = shrink_px(bw, bh, crop, 4)
+        img = Image.frombytes("RGBA", (ow, oh), bytes(out))
+        # the painted gates carry thousands of colours that PNG packs badly: 48 per frame keeps the look at a third of the size
+        rgb = img.convert("RGB").quantize(colors=48, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGBA")
+        rgb.putalpha(img.getchannel("A"))
+        pk.add(f"gate_{i}", rgb, ow // 2, oh - 1)
+
+
+def pack_emblem(path):
+    """The title logo, cropped and scaled to 160 px high (crisp on 2x screens at 80 px)."""
+    im = Image.open(path).convert("RGBA")
+    im = im.crop(im.getbbox())
+    im = im.resize((round(im.width * 160 / im.height), 160), Image.LANCZOS)
+    bio = io.BytesIO()
+    im.save(bio, "PNG", optimize=True)
+    return "data:image/png;base64," + base64.b64encode(bio.getvalue()).decode()
+
+
+def pack_castle(folder, gate=None):
     a = Image.open(folder / "sheet-a-units.png").convert("RGB")
     b = Image.open(folder / "sheet-b-boss-and-castle.png").convert("RGB")
     pk = Packer()
-    for row, role in enumerate(UNIT_ROWS):
-        strip_row(a, row, 6, role, pk)
-    strip_row(b, 0, 6, "boss", pk)
-    strip_row(b, 1, 4, "archer", pk)
+    strip_row(b, 1, 4, "archer", pk)  # the monsters are packed apart, see pack_monsters
     for i, n in enumerate(["arrow", "banner"]):
         single(b, 4 + i, 1, n, pk)
     for i, n in enumerate(["tower", "wall", "tree1", "tree2", "rock", "bush"]):
@@ -132,20 +311,31 @@ def pack_castle(folder):
         pk.add(n, tile, 0, 0)
     for f in range(4):
         single(b, 2 + f, 3, f"poof_{f}", pk, anchor="center")
+    if gate and gate.exists():
+        pack_gate(gate, pk)
     atlas, placed = pk.build()
-    bio = io.BytesIO()
-    if SMALL:  # 255 colours + transparency: about a third of the size
-        alpha = atlas.getchannel("A")
-        pal = atlas.convert("RGB").quantize(colors=255, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-        pal.putpalette(pal.getpalette()[:255 * 3] + [0, 0, 0])
-        pal.paste(255, mask=alpha.point(lambda a: 255 if a < 128 else 0))
-        pal.save(bio, "PNG", optimize=True, transparency=255)
-    else:
-        atlas.save(bio, "PNG", optimize=True)
-    return {"img": "data:image/png;base64," + base64.b64encode(bio.getvalue()).decode(), "fr": placed}
+    return {"img": encode(atlas), "fr": placed}
 
 
 SMALL = False
+
+
+def put_block(text, name, typ, body):
+    """Replaces script#name, or adds it right after script#art."""
+    tag = f'<script id="{name}" type="{typ}">'
+    new, n = re.subn(r'(<script id="' + name + r'" type="[^"]*">)(.*?)(</script>)', lambda m: m.group(1) + body + m.group(3), text, flags=re.S)
+    if n: return new
+    i = text.index("</script>", text.index('<script id="art"')) + len("</script>")
+    return text[:i] + "\n" + tag + body + "</script>" + text[i:]
+
+
+def put_monsters(text, mons):
+    """Replaces script#monsters, or adds it right after script#art."""
+    tag = '<script id="monsters" type="application/json">'
+    new, n = re.subn(r'(<script id="monsters" type="application/json">)(.*?)(</script>)', lambda m: m.group(1) + mons + m.group(3), text, flags=re.S)
+    if n: return new
+    i = text.index("</script>", text.index('<script id="art"')) + len("</script>")
+    return text[:i] + "\n" + tag + mons + "</script>" + text[i:]
 
 
 def main():
@@ -158,16 +348,21 @@ def main():
     for th, name in CASTLES.items():
         folder = src / name
         if (folder / "sheet-a-units.png").exists() and (folder / "sheet-b-boss-and-castle.png").exists():
-            art[th] = pack_castle(folder)
+            art[th] = pack_castle(folder, src / "gates" / f"{th}.png")
             print(th, len(art[th]["img"]) // 1024, "KB")
     blob = json.dumps(art, separators=(",", ":"))
-    if html.suffix == ".json":
+    mons = json.dumps(pack_monsters(src), separators=(",", ":"), ensure_ascii=False)
+    if html.suffix == ".json":  # out.json gets the scenery, out.monsters.json the monsters
         html.write_text(blob, encoding="utf-8")
-        return print("wrote", html)
+        html.with_suffix(".monsters.json").write_text(mons, encoding="utf-8")
+        return print("wrote", html, "and", html.with_suffix(".monsters.json"))
     text = html.read_text(encoding="utf-8")
     new, n = re.subn(r'(<script id="art" type="application/json">)(.*?)(</script>)', lambda m: m.group(1) + blob + m.group(3), text, flags=re.S)
     if n != 1:
         sys.exit("script#art not found in " + str(html))
+    new = put_monsters(new, mons)
+    if (src / "emblem.png").exists():
+        new = put_block(new, "emblem", "text/plain", pack_emblem(src / "emblem.png"))
     html.write_text(new, encoding="utf-8")
     print("wrote", html)
 
