@@ -1,0 +1,22 @@
+# docker compose up -d --build   (from this folder)
+services:
+  versus:
+    build: .
+    container_name: coh-versus
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    environment:
+      # Pages that may connect. Pages on localhost are always allowed. "*" allows any page.
+      ALLOWED_ORIGINS: "https://utopick.github.io"
+      # Set to 1 when a reverse proxy (Caddy, nginx, Traefik) sits in front, so limits count real addresses.
+      TRUST_PROXY: "0"
+      # STUN lets the two browsers find a direct path. Empty = same network only.
+      STUN_URLS: "stun:stun.cloudflare.com:3478"
+      # Optional TURN server for a direct-style relay (e.g. your own coturn). Without it, the match is relayed by this server.
+      # TURN_URL: "turn:turn.example.com:3478"
+      # TURN_USER: "coh"
+      # TURN_PASS: "change-me"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

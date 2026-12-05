@@ -30,7 +30,7 @@ Funciona en móviles, tabletas y ordenadores. En el móvil se escribe con el tec
 - **Words / Sentences / Both** elige qué llevan los enemigos. En *Both*, las frases largas aparecen según suben las oleadas.
 - **Calm / Normal / Hard** marca lo rápido que andan los enemigos y lo fuerte que golpean la muralla.
 - **Castle**: *Auto* elige el castillo del idioma del significado; también puedes elegir uno.
-- **PLAY** empieza la defensa; **PRACTICE**, el modo tranquilo.
+- **PLAY** empieza la defensa; **PRACTICE**, el modo tranquilo; **VERSUS**, un duelo contra alguien en otro dispositivo.
 - Abajo: el libro de palabras (**Words**), **Settings**, **Help**, **Players** y, en ordenador, **Full screen**.
 
 ## La batalla
@@ -53,6 +53,19 @@ El modo tranquilo. Aparece una palabra o frase cada vez, en letras grandes en la
 - **Intro** (⏭ en el teclado de la pantalla) salta la palabra y muestra la respuesta; las saltadas vuelven más a menudo.
 - **Tab** (🔊) pronuncia la palabra.
 - **Pausa** (Esc o ⏸) ▸ **End session** muestra tus resultados: palabras, precisión, pulsaciones por minuto, mejor racha y las palabras escritas o saltadas.
+
+## Duelo (Versus)
+
+Dos jugadores, dos dispositivos, dos castillos. Cada uno defiende el suyo en sus propios idiomas: uno puede escribir coreano mientras el otro escribe español.
+
+- **Presión** 🔥. Cada monstruo que derrotas sube la presión de tu rival, y los suyos suben la tuya. Con presión, los monstruos llegan más rápido y corren más a la vez; un resplandor rojo arriba del campo lo indica. Las palabras largas, los jefes, las palabras sin fallos y las rachas de 10 o más empujan más. La presión baja poco a poco sola.
+- **Con la presión al máximo** llega un monstruo extra, teñido de rojo y con el nombre del rival, a la muralla del que está bajo presión.
+- **El campo de tu rival** está en la esquina de arriba: sus monstruos, su muralla (barra verde) y su presión (barra naranja). La barra superior muestra tu presión 🔥 y cuántos monstruos has derrotado ☠.
+- El duelo no tiene oleadas ni mercado: el nivel sube cada 40 segundos, con un jefe cada cuatro niveles. **Gana la última muralla en pie.** Las flechas de fuego (**Intro**) y la congelación (**Tab**) funcionan como siempre.
+- **Esc** o ⏸ no pausan el duelo (tu rival sigue jugando): abren un menú desde el que puedes irte, y eso cuenta como derrota.
+- Al terminar, **Rematch** empieza otro duelo cuando lo pulsan los dos.
+
+**Empezar un duelo.** Los dos necesitáis la misma dirección de **servidor** (un pequeño programa que os empareja, mira [server/README.md](../server/README.md)). En **⚔ VERSUS**, uno pulsa **Create a match** y recibe un código de 4 letras; el otro lo escribe y pulsa **Join**. El código vale una vez, durante 10 minutos. Cuando puede, el juego une los dos dispositivos directamente; si no, el servidor pasa las jugadas. Por él solo pasan tu nombre, tu imagen, tus idiomas y el propio duelo.
 
 ## Cómo se escribe cada idioma
 
@@ -192,7 +205,7 @@ gato = cat [mascota]
 | Intro | flechas de fuego | saltar la palabra |
 | Tab | congelar | pronunciar |
 | Retroceso | soltar el objetivo | soltar |
-| Esc | soltar, o pausa | pausa |
+| Esc | soltar, o pausa (en duelo: el menú para salir) | pausa |
 
 ## Problemas frecuentes
 

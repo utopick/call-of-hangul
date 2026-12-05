@@ -1,6 +1,6 @@
 # Maintaining Call of Hangul
 
-The whole game is `index.html`: HTML, CSS, JavaScript and data, no build, no dependencies, no network requests. `manifest.webmanifest`, `sw.js` (offline cache, network first) and `icons/` make it a PWA. GitHub Pages serves it from `main`, root.
+The whole game is `index.html`: HTML, CSS, JavaScript and data, no build, no dependencies, and no network requests except the versus server the player enters. `manifest.webmanifest`, `sw.js` (offline cache, network first) and `icons/` make it a PWA. GitHub Pages serves it from `main`, root.
 
 ## Inside index.html
 
@@ -12,13 +12,27 @@ The whole game is `index.html`: HTML, CSS, JavaScript and data, no build, no dep
 | `script#keys` | keycap atlas: `{img, w, h, keys: {lang: {code: {"light-up": [x, y, w, h], …}}}}` |
 | last `<script>` | the game |
 
-The game script, in order: Hangul composition, the Japanese romaji and Latin typing engines, the matcher (units with alternative spellings, lazy completion), keyboard maps, word bank and custom words, profiles (IndexedDB), castle themes, monster drawings (used only if a sheet is missing), the sprite renderer, then game logic, screens, keyboard, audio and voice.
+The game script, in order: Hangul composition, the Japanese romaji and Latin typing engines, the matcher (units with alternative spellings, lazy completion), keyboard maps, word bank and custom words, profiles (IndexedDB), castle themes, monster drawings (used only if a sheet is missing), the sprite renderer, then versus (connection, pressure, the rival's corner view and its screens), then game logic, screens, keyboard, audio and voice.
 
 Test hook: `window.COH` (game state, typing engine, `newRun`, `startWave`, …).
 
 ## Storage
 
-IndexedDB database `call-of-hangul`, store `profiles`, one record per player: settings (`s`), word stats (`st`, keyed `wordId@lang`), custom words (`custom`, keyed by language pair such as `ko=en`), KPIs (`k`) and the last 100 sessions (`hist`). `localStorage`: `coh.current` (current player), and `coh.profiles` as a fallback where IndexedDB is unavailable. Loaded records are checked field by field (`vetProfile`); older single-player saves (`coh.v1`, `taja.v1`) become the first player.
+IndexedDB database `call-of-hangul`, store `profiles`, one record per player: settings (`s`), word stats (`st`, keyed `wordId@lang`), custom words (`custom`, keyed by language pair such as `ko=en`), KPIs (`k`) and the last 100 sessions (`hist`). `localStorage`: `coh.vs.server` (the last versus server address), `coh.current` (current player), and `coh.profiles` as a fallback where IndexedDB is unavailable. Loaded records are checked field by field (`vetProfile`); older single-player saves (`coh.v1`, `taja.v1`) become the first player.
+
+## Versus
+
+The game side is the block that starts with `/* ===== Versus` in the game script: `VS` is the connection, `G.vs` the running match. The server is `server/` (see its README); it pairs two players with a code and passes WebRTC handshakes (`sig`), and relays game messages (`r`) when the direct data channel doesn't open. Game messages, the same on either path, are small JSON objects with a `k`:
+
+| `k` | Sent | Fields |
+|---|---|---|
+| `s` | every 0.35 s | `w` wall %, `p` pressure, `n` kills, `c` combo, `m` keys/min, `f` up to 16 monsters as `[x‰, y‰ toward the wall, type, sent]` |
+| `hit` | a monster defeated | `a` pressure to add (5 to 45) |
+| `over` | our wall fell | |
+| `bye` | we left the match | |
+| `again` | rematch pressed | |
+
+Everything received is checked (`vetCard`, `vetIce`, `vsGame`): it comes from another device. Balance lives in `vsTick` (pressure fades 1.4 a second, level up every 40 s), `vsKill` (how much a kill pushes), `vsPressure` (full at 100, then back to 65 with an extra monster) and the two `G.vs` terms in `update` (spawn interval and how many monsters at once). Test: `tests/versus_e2e.py` plays a whole match between two browsers.
 
 ## Art
 

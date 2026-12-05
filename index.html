@@ -220,6 +220,19 @@ table.hist th{color:var(--dim);font-weight:600;font-size:11px}
 #kb.skin .k .badge{display:block}
 #kb:not(.skin) .k .badge{position:static;background:none;font-size:14px;padding:0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* versus */
+.row.modes .btn.big{font-size:17px;letter-spacing:0;white-space:nowrap;padding:0 4px}
+.btn.big.vs{background:linear-gradient(180deg,var(--blue),#2f4f99)}
+.lab{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim)}
+.vsjoin{display:flex;gap:8px}.vsjoin input{flex:1;text-transform:uppercase;text-align:center;font-size:26px;letter-spacing:8px;font-weight:800}.vsjoin .btn{flex:0 0 38%}
+.vsbig{font-size:72px;font-weight:900;letter-spacing:14px;text-align:center;color:var(--gold);text-shadow:0 4px 0 #6b3e12;line-height:1.1}
+.vsrow{display:flex;align-items:center;gap:8px}.vsx{font-weight:900;color:var(--gold);font-size:20px}
+.vscard{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--ink2);border:2px solid var(--ink3);border-radius:12px;padding:10px 6px;text-align:center;min-width:0}
+.vscard .av{font-size:34px}.vscard b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vscard small{color:var(--dim);font-size:12px}
+.vst{width:100%;border-collapse:collapse;font-size:14px}.vst td,.vst th{padding:4px 6px;text-align:center;border-bottom:1px solid var(--ink3)}.vst td:first-child{text-align:left;color:var(--dim)}
+.vst th{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vsst.bad{color:#ff8a76}
+.btn:disabled{opacity:.45}
 </style>
 </head>
 <body>
@@ -925,7 +938,7 @@ function vetProfile(o) {
     if (o.k.waves && typeof o.k.waves === "object") for (const t in o.k.waves) if (LANGS.includes(t)) p.k.waves[t] = +o.k.waves[t] | 0;
   }
   if (Array.isArray(o.hist)) p.hist = o.hist.slice(-100).filter((h) => h && typeof h === "object").map((h) => ({
-    d: +h.d || 0, m: h.m === "practice" ? "practice" : "defense", pr: /^(ko|ja|es|en)>(ko|ja|es|en)\*?$/.test(h.pr) ? h.pr : "", th: LANGS.includes(h.th) ? h.th : "",
+    d: +h.d || 0, m: h.m === "practice" || h.m === "versus" ? h.m : "defense", pr: /^(ko|ja|es|en)>(ko|ja|es|en)\*?$/.test(h.pr) ? h.pr : "", th: LANGS.includes(h.th) ? h.th : "",
     w: +h.w | 0, sc: +h.sc | 0, words: +h.words | 0, acc: clamp(+h.acc | 0, 0, 100), kpm: +h.kpm | 0, str: +h.str | 0, t: +h.t | 0,
   }));
   return p;
@@ -1364,7 +1377,7 @@ function drawEnemy(e) {
   const feet = e.y + h / 2;
   if (e.type !== "ghost") { ctx.fillStyle = "rgba(0,0,0,.26)"; ctx.beginPath(); ctx.ellipse(e.x, feet - 2 * s, w * 0.34, 5 * s, 0, 0, 7); ctx.fill(); }
   ctx.globalAlpha = e.dying ? 0.55 : e.type === "ghost" ? 0.92 : 1;
-  const v = e.flash > 0 ? tintFrame(sh, name, "#ff4a3a", 0.6) : G.freeze > 0 && !e.dying ? tintFrame(sh, name, "#9fd0ff", 0.45) : null;
+  const v = e.flash > 0 ? tintFrame(sh, name, "#ff4a3a", 0.6) : G.freeze > 0 && !e.dying ? tintFrame(sh, name, "#9fd0ff", 0.45) : e.sent ? tintFrame(sh, name, "#ff3a2a", 0.3) : null;
   const x = e.x - f[4] * s, y = feet - hover - f[5] * s;
   if (v) ctx.drawImage(v, x, y, w, h); else ctx.drawImage(sh.im, f[0], f[1], f[2], f[3], x, y, w, h);
   ctx.globalAlpha = 1;
@@ -1450,6 +1463,7 @@ function render() {
     for (const r of G.rings) { ctx.strokeStyle = `rgba(242,193,78,${r.life})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, 7); ctx.stroke(); }
   }
   ctx.restore();
+  if (play && G.vs) { drawPressure(); drawRival(); }
   if (play) {
     if (G.practice) { const e = G.enemies.find((x) => !x.dying) || G.enemies[0]; if (e) drawBig(e); }
     else { for (const e of list) if (e !== L && !e.dying) drawLabel(e); if (L) drawLabel(L); }
@@ -1476,6 +1490,349 @@ function render() {
   if (G.paused && G.state === "play") { ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.fillRect(0, 0, W, H); }
 }
 
+/* ================= Versus: two castles on two devices ================= */
+// A small server (server/ in the repo) pairs two players with a 4-letter code and passes the WebRTC handshake.
+// The match then goes straight between the two browsers on a data channel; when that can't open, the server relays it.
+// Each player keeps their own languages and castle. A defeated enemy raises the rival's pressure: their enemies come
+// faster and more at once, and full pressure sends them an extra monster. The last wall standing wins.
+const VS_KEY = "coh.vs.server";
+const TYPES_I = ["dokkaebi", "ghost", "tiger", "reaper", "boss"];
+const VS = { ws: null, pc: null, dc: null, phase: "idle", code: "", you: 0, rival: null, ice: [], link: "", rv: null, rvT: 0, pendingC: [], againMe: false, againThem: false };
+const myTh = () => (S.theme === "auto" ? S.from : S.theme);
+const pairName = (a, b) => `${LEN[a] || "?"} → ${LEN[b] || "?"}`;
+function vsServer() { try { return localStorage.getItem(VS_KEY) || ""; } catch (e) { return ""; } }
+/** "home.example.com", "https://x" or "ws://x:8787" become a WebSocket address; anything else becomes "". */
+function vsUrl(s) {
+  s = String(s || "").trim();
+  if (!s) return "";
+  if (/^https?:\/\//i.test(s)) s = s.replace(/^http/i, "ws");
+  else if (!/^wss?:\/\//i.test(s)) s = (location.protocol === "https:" ? "wss://" : "ws://") + s;
+  try { const u = new URL(s); return u.protocol === "ws:" || u.protocol === "wss:" ? u.href : ""; } catch (e) { return ""; }
+}
+/** The rival's card comes from the other device: keep only what fits. */
+function vetCard(c) {
+  c = c && typeof c === "object" ? c : {};
+  const str = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f]/g, "").slice(0, n);
+  const m = /^(ko|ja|es|en)>(ko|ja|es|en)$/.exec(str(c.pair, 8));
+  return { name: str(c.name, 24).trim() || "Rival", av: str(c.av, 8) || "🛡️", from: m ? m[1] : "", to: m ? m[2] : "",
+    th: THEMES[c.th] ? c.th : "ko", diff: DIFF[c.diff] ? c.diff : "normal" };
+}
+function vetIce(list) {
+  if (!Array.isArray(list)) return [];
+  return list.slice(0, 4).map((s) => {
+    const urls = [].concat(s && s.urls).filter((u) => typeof u === "string" && /^(stun|turns?):/.test(u)).slice(0, 4);
+    if (!urls.length) return null;
+    const o = { urls };
+    if (typeof s.username === "string") o.username = s.username.slice(0, 128);
+    if (typeof s.credential === "string") o.credential = s.credential.slice(0, 128);
+    return o;
+  }).filter(Boolean);
+}
+function vsStatus(msg, bad) { const el = $("#vsst"); if (el) { el.textContent = msg; el.classList.toggle("bad", !!bad); } else toast(msg); }
+const vsWs = (m) => { if (VS.ws && VS.ws.readyState === 1) VS.ws.send(JSON.stringify(m)); };
+/** Game messages go on the direct link when it's open, otherwise through the server. */
+function vsSend(d) {
+  if (VS.dc && VS.dc.readyState === "open") { try { VS.dc.send(JSON.stringify(d)); return; } catch (e) { /* falls back to the relay */ } }
+  vsWs({ t: "r", d });
+}
+function vsClose() {
+  vsWs({ t: "leave" });
+  const { ws, pc, dc } = VS;
+  Object.assign(VS, { ws: null, pc: null, dc: null, phase: "idle", code: "", link: "", rv: null, pendingC: [], againMe: false, againThem: false });
+  try { if (dc) dc.close(); } catch (e) {}
+  try { if (pc) pc.close(); } catch (e) {}
+  try { if (ws) ws.close(); } catch (e) {}
+}
+function vsOpen(act, code) {
+  vsClose();
+  const raw = ($("#vssrv") || {}).value || vsServer(), url = vsUrl(raw);
+  if (!url) return vsStatus("Enter the server address first", true);
+  if (location.protocol === "https:" && url.startsWith("ws:")) return vsStatus("This page is https, so the server needs a wss:// address (HTTPS in front of it)", true);
+  if (act === "join" && !/^[A-Z2-9]{4}$/.test(code)) return vsStatus("A code has 4 letters or numbers", true);
+  try { localStorage.setItem(VS_KEY, raw.trim()); } catch (e) {}
+  let ws;
+  try { ws = new WebSocket(url); } catch (e) { return vsStatus("That address doesn't work", true); }
+  VS.ws = ws; VS.phase = act === "host" ? "hosting" : "joining";
+  vsStatus("Connecting…");
+  ws.onopen = () => ws.send(JSON.stringify({ t: act, code, name: P.name, av: P.av, pair: S.from + ">" + S.to, th: myTh(), diff: S.diff }));
+  ws.onmessage = (ev) => { if (VS.ws !== ws) return; let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (m && typeof m === "object") vsMsg(m); };
+  ws.onclose = () => {
+    if (VS.ws !== ws) return;
+    VS.ws = null;
+    if (VS.phase === "live") { if (!(VS.dc && VS.dc.readyState === "open")) vsLost("lost"); else VS.link = "direct"; }
+    else if (VS.phase !== "idle") { VS.phase = "idle"; if (G.state === "title") showVersus("Can't reach the server. Check the address, and that it's running."); }
+  };
+}
+const VS_ERR = { nocode: "No match with that code", taken: "That match already has two players", expired: "The code expired: make a new one",
+  slow: "Too many tries: wait a minute", full: "The server is full: try again later", busy: "Already in a match" };
+function vsMsg(m) {
+  switch (m.t) {
+    case "code": VS.code = String(m.code || "").slice(0, 4); return showVsWait();
+    case "err": { const msg = VS_ERR[m.e] || "The server said no"; vsClose(); return showVersus(msg); }
+    case "start":
+      VS.you = m.you === 1 ? 1 : 0; VS.rival = vetCard(m.rival); VS.ice = vetIce(m.ice); VS.phase = "live"; VS.link = "relay";
+      vsRtc(); return vsCountdown();
+    case "sig": return vsSig(m.d);
+    case "r": return vsGame(m.d);
+    case "left": if (VS.phase === "live") vsLost("left"); return;
+  }
+}
+/** Tries a direct link between the two browsers. Until (unless) it opens, the server relays. */
+function vsRtc() {
+  if (!window.RTCPeerConnection) return;
+  try {
+    const pc = new RTCPeerConnection({ iceServers: VS.ice });
+    VS.pc = pc; VS.pendingC = [];
+    pc.onicecandidate = (e) => { if (e.candidate) vsWs({ t: "sig", d: { c: e.candidate.toJSON() } }); };
+    const hook = (dc) => {
+      dc.onopen = () => { if (VS.pc !== pc) return; VS.dc = dc; VS.link = "direct"; hudSig = ""; };
+      dc.onclose = () => { if (VS.dc !== dc) return; VS.dc = null; VS.link = VS.ws ? "relay" : ""; if (!VS.ws && VS.phase === "live") vsLost("lost"); };
+      dc.onmessage = (ev) => { let d; try { d = JSON.parse(ev.data); } catch (e) { return; } vsGame(d); };
+    };
+    if (VS.you === 0) {
+      hook(pc.createDataChannel("match"));
+      pc.createOffer().then((o) => pc.setLocalDescription(o)).then(() => vsWs({ t: "sig", d: { sdp: pc.localDescription.toJSON() } })).catch(() => {});
+    } else pc.ondatachannel = (e) => hook(e.channel);
+  } catch (e) { VS.pc = null; }
+}
+async function vsSig(d) {
+  const pc = VS.pc;
+  if (!pc || !d || typeof d !== "object") return;
+  try {
+    const s = d.sdp;
+    if (s && typeof s === "object" && (s.type === "offer" || s.type === "answer") && typeof s.sdp === "string" && s.sdp.length < 20000) {
+      await pc.setRemoteDescription({ type: s.type, sdp: s.sdp });
+      if (s.type === "offer") { await pc.setLocalDescription(await pc.createAnswer()); vsWs({ t: "sig", d: { sdp: pc.localDescription.toJSON() } }); }
+      for (const c of VS.pendingC.splice(0)) pc.addIceCandidate(c).catch(() => {});
+    } else if (d.c && typeof d.c === "object" && typeof d.c.candidate === "string") {
+      const c = { candidate: d.c.candidate.slice(0, 600), sdpMid: typeof d.c.sdpMid === "string" ? d.c.sdpMid.slice(0, 32) : null, sdpMLineIndex: Number.isInteger(d.c.sdpMLineIndex) ? d.c.sdpMLineIndex : null };
+      if (pc.remoteDescription) await pc.addIceCandidate(c); else if (VS.pendingC.length < 40) VS.pendingC.push(c);
+    }
+  } catch (e) { /* a bad handshake just leaves the relay in charge */ }
+}
+const num = (v, lo, hi) => clamp(Number.isFinite(+v) ? +v : 0, lo, hi);
+/** Messages from the rival's game. All of it is checked: it comes from another device. */
+function vsGame(d) {
+  if (!d || typeof d !== "object" || VS.phase !== "live") return;
+  switch (d.k) {
+    case "s":
+      VS.rv = { w: num(d.w, 0, 100), p: num(d.p, 0, 100), n: num(d.n, 0, 1e5) | 0, c: num(d.c, 0, 1e5) | 0, m: num(d.m, 0, 2000) | 0,
+        f: (Array.isArray(d.f) ? d.f : []).slice(0, 16).filter(Array.isArray).map((a) => [num(a[0], 0, 1000), num(a[1], 0, 1000), num(a[2], 0, 4) | 0, a[3] ? 1 : 0]) };
+      VS.rvT = performance.now();
+      return;
+    case "hit": if (G.vs && !G.vs.done && G.state === "play") vsPressure(num(d.a, 0, 40)); return;
+    case "over": if (G.vs && !G.vs.done) vsEnd(true, "wall"); return;
+    case "bye": vsLost("left"); return;
+    case "again":
+      VS.againThem = true;
+      if (VS.againMe) return vsCountdown();
+      if (G.vs && G.vs.done) vsStatus(`${VS.rival.name} wants a rematch`);
+      return;
+  }
+}
+function vsLost(why) {
+  if (VS.phase !== "live") return;
+  const inMatch = G.vs && !G.vs.done && G.state === "play";
+  VS.phase = "ended";
+  if (inMatch) vsEnd(why === "left" ? true : null, why);
+  else if (G.vs && G.vs.done) { vsStatus(why === "left" ? `${VS.rival.name} left` : "The connection was lost", true); const b = $("[data-act=vsagain]"); if (b) b.disabled = true; }
+  else if (G.state !== "play") showVersus(why === "left" ? `${VS.rival.name} left` : "The connection was lost");
+}
+
+/* ----- the match ----- */
+function vsStart() {
+  G.vs = { p: 0, kills: 0, sent: 0, got: 0, sendT: 0, done: false, win: null, hitT: -9 };
+  G.wave = 1; G.spawnQ = ["dokkaebi", "dokkaebi", "dokkaebi"]; G.spawnT = 2; G.banner = 0; G.state = "play"; G.paused = false;
+  hideOv(); startMusic(); fanfare(); hudSig = ""; updHud();
+}
+/** Runs every frame of a versus match, before spawning: pressure fades, the level climbs with time, the field never runs dry. */
+function vsTick(dt) {
+  const v = G.vs;
+  v.p = Math.max(0, v.p - 1.4 * dt);
+  const lvl = Math.min(12, 1 + Math.floor(G.playTime / 40));
+  if (lvl !== G.wave) { G.wave = lvl; if (lvl % 4 === 0) G.spawnQ.unshift("boss"); }
+  while (G.spawnQ.length < 3) G.spawnQ.push(pickType());
+  v.sendT -= dt;
+  if (v.sendT <= 0) {
+    v.sendT = 0.35;
+    const span = Math.max(1, G.wallY - 50);
+    vsSend({ k: "s", w: Math.round((100 * G.wall) / G.wallMax), p: Math.round(v.p), n: v.kills, c: G.combo, m: kpm(G.keysOK, G.playTime),
+      f: G.enemies.filter((e) => !e.dying).slice(0, 16).map((e) => [Math.round((1000 * e.x) / W), Math.round(1000 * clamp((e.y - 50) / span, 0, 1)), TYPES_I.indexOf(e.type), e.sent ? 1 : 0]) });
+    updHud();
+  }
+}
+/** An enemy of ours fell: the rival's pressure rises. Long words, bosses, clean words and streaks push harder. */
+function vsKill(e) {
+  let a = 5 + Math.min(e.total - 1, 3) * 3;
+  if (e.type === "boss") a = 30;
+  if (e.sent) a += 4;
+  if (!e.errs) a += 2;
+  if (G.combo >= 10) a = Math.round(a * 1.5);
+  G.vs.kills++;
+  vsSend({ k: "hit", a });
+  G.floats.push({ text: "⚔ +" + a, x: e.x - 34, y: e.y + 6, life: 1, col: "#ff8a4c", small: true });
+}
+function vsPressure(a) {
+  const v = G.vs;
+  v.p += a; v.hitT = G.t;
+  if (v.p >= 100) { v.p = 65; vsSendFoe(); }
+}
+/** Full pressure: one extra monster charges in, marked as the rival's. */
+function vsSendFoe() {
+  const type = G.wave >= 6 ? (Math.random() < 0.5 ? "reaper" : "tiger") : G.wave >= 3 ? "ghost" : "dokkaebi";
+  spawn(type);
+  const e = G.enemies[G.enemies.length - 1];
+  e.sent = true; e.col = "#d64933"; G.vs.got++;
+  G.floats.push({ text: `⚔ ${VS.rival ? VS.rival.name : ""}`, x: e.x, y: e.y + 40, life: 2, col: "#ff6b57" });
+  sndDrum();
+}
+/** win: true, false, or null when nobody won (our own connection dropped). */
+function vsEnd(win, why) {
+  if (!G.vs || G.vs.done) return;
+  G.vs.done = true; G.vs.win = win; G.vs.why = why; G.state = "over"; G.locked = null;
+  if (why === "wall" && win === false) vsSend({ k: "over" });
+  recordRun(); stopMusic();
+  if (win) sndClear(); else sndOver();
+  setTimeout(() => { if (G.vs && G.vs.done) showVsEnd(); }, win ? 400 : 900);
+}
+function vsQuit() {
+  if (G.vs && !G.vs.done) { vsSend({ k: "bye" }); G.vs.done = true; G.vs.win = false; G.vs.why = "quit"; recordRun(); }
+  vsClose(); showTitle();
+}
+
+/* ----- screens ----- */
+function showVersus(msg) {
+  if (!P) return showProfiles();
+  if (VS.phase !== "idle") vsClose();
+  G.vs = null;
+  showOv(`<div class="panel fit vsp-panel">
+    <h2>⚔ Versus</h2>
+    <p class="note">Two castles, two devices, each player in their own languages. Every enemy you defeat raises your rival's <b>pressure</b>: their enemies come faster, and at full pressure an extra one charges in. The last wall standing wins.</p>
+    <p class="note">${esc(P.av)} <b>${esc(P.name)}</b> · ${esc(pairName(S.from, S.to))} · ${esc(THEMES[myTh()].name)}</p>
+    <label class="lab" title="Your versus server, for example wss://versus.example.com">Server
+      <input type="text" id="vssrv" value="${esc(vsServer())}" placeholder="wss://versus.example.com" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+    <button class="btn big" data-act="vshost" data-primary title="Get a 4-letter code to give your rival">Create a match</button>
+    <div class="vsjoin"><input type="text" id="vscode" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" title="Your rival's 4-letter code" />
+      <button class="btn big go" data-act="vsjoin" title="Join your rival's match with their code">Join</button></div>
+    <p class="note" id="vsst"></p>
+    <button class="btn" data-act="menu" title="Back to the title screen">Back</button>
+  </div>`);
+  if (msg) vsStatus(msg, true);
+  const ci = $("#vscode");
+  ci.addEventListener("input", () => { ci.value = ci.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); });
+  ci.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); vsOpen("join", ci.value); } });
+}
+function showVsWait() {
+  showOv(`<div class="panel fit" style="margin-top:8vh">
+    <h2>⚔ Your code</h2>
+    <div class="vsbig" title="Your match code">${esc(VS.code)}</div>
+    <p class="note">Give it to your rival: they open VERSUS, type it and press Join. It works once, for 10 minutes.</p>
+    <p class="note" id="vsst">Waiting for your rival…</p>
+    <button class="btn" data-act="vscancel" title="Cancel this match">Cancel</button>
+  </div>`);
+}
+const vsCardHTML = (av, name, from, to, th) => `<div class="vscard"><span class="av">${esc(av)}</span><b>${esc(name)}</b><small>${esc(pairName(from, to))}</small><small>${esc((THEMES[th] || THEMES.ko).name)}</small></div>`;
+function vsCountdown() {
+  VS.againMe = VS.againThem = false; VS.rv = null;
+  G.vs = null; G.state = "title"; G.enemies = []; G.locked = null; stopMusic(); setTheme(); hudSig = ""; updHud();
+  const r = VS.rival;
+  let n = 3;
+  const tick = () => {
+    if (VS.phase !== "live") return;
+    if (n === 0) return newRun(false, true);
+    showOv(`<div class="panel fit" style="margin-top:6vh">
+      <h2>⚔ Versus</h2>
+      <div class="vsrow">${vsCardHTML(P.av, P.name, S.from, S.to, myTh())}<span class="vsx">vs</span>${vsCardHTML(r.av, r.name, r.from, r.to, r.th)}</div>
+      <div class="vsbig">${n}</div>
+    </div>`);
+    if (okSfx()) pluck(scaleF(4 - n) * 2, AC.currentTime, 0.14, 0.6);
+    n--; setTimeout(tick, 900);
+  };
+  ac(); tick();
+}
+function showVsEnd() {
+  const v = G.vs, r = VS.rival || vetCard({}), rv = VS.rv || { n: 0, m: 0 };
+  const head = v.win === true ? "🏆 Victory!" : v.win === false ? "Defeat" : "Match stopped";
+  const why = { wall: v.win ? `${r.name}'s wall fell.` : "Your wall fell.", left: `${r.name} left the match.`, lost: "The connection was lost.", quit: "You left the match." }[v.why] || "";
+  const alive = VS.phase === "live";
+  showOv(`<div class="panel fit" style="margin-top:4vh">
+    <h2>${head}</h2>
+    <p class="note">${esc(why)}</p>
+    <div class="vsrow">${vsCardHTML(P.av, P.name, S.from, S.to, myTh())}<span class="vsx">vs</span>${vsCardHTML(r.av, r.name, r.from, r.to, r.th)}</div>
+    <table class="vst"><tr><th></th><th>${esc(P.name)}</th><th>${esc(r.name)}</th></tr>
+      <tr><td>Defeated</td><td>${v.kills}</td><td>${rv.n}</td></tr>
+      <tr><td>Keys / min</td><td>${kpm(G.keysOK, G.playTime)}</td><td>${rv.m}</td></tr>
+      <tr><td>Best streak</td><td>${G.bestCombo}</td><td>–</td></tr>
+      <tr><td>Sent to you</td><td>${v.got}</td><td>–</td></tr></table>
+    <p class="note" id="vsst">${alive && VS.againThem ? esc(r.name) + " wants a rematch" : ""}</p>
+    <button class="btn big go" data-act="vsagain" data-primary title="Play again against ${esc(r.name)}"${alive ? "" : " disabled"}>⚔ Rematch</button>
+    <button class="btn" data-act="vsleave" title="Leave and go back to the title screen">Menu</button>
+  </div>`);
+}
+function vsAgain() {
+  if (VS.phase !== "live") return;
+  VS.againMe = true; vsSend({ k: "again" });
+  if (VS.againThem) return vsCountdown();
+  vsStatus(`Waiting for ${VS.rival.name}…`);
+  const b = $("[data-act=vsagain]"); if (b) b.disabled = true;
+}
+function vsPause() {
+  showOv(`<div class="panel" style="margin-top:12vh">
+    <h2>⚔ Versus</h2>
+    <p class="note">The match goes on while this is open.</p>
+    <button class="btn big go" data-act="vsback" data-primary title="Back to the battle">▶ Keep fighting</button>
+    <button class="btn" data-act="vsquit" title="Leave the match: it counts as a defeat">Leave the match</button>
+  </div>`);
+}
+
+/* ----- drawing: the rival's field in the corner, and our pressure ----- */
+function drawPressure() {
+  const p = G.vs.p / 100, flash = clamp(1 - (G.t - G.vs.hitT) / 0.5, 0, 1);
+  const a = 0.28 * p + 0.25 * flash;
+  if (a < 0.01) return;
+  const g = ctx.createLinearGradient(0, 0, 0, G.wallY * 0.45);
+  g.addColorStop(0, `rgba(214,50,30,${a})`); g.addColorStop(1, "rgba(214,50,30,0)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, G.wallY * 0.45);
+}
+function drawRival() {
+  const r = VS.rival, rv = VS.rv;
+  if (!r) return;
+  const bw = Math.round(clamp(W * 0.3, 128, 250)), bh = Math.round(bw * 0.5), x0 = W - bw - 6, y0 = 6, top = y0 + 17;
+  const stale = !rv || performance.now() - VS.rvT > 2500;
+  ctx.save();
+  ctx.globalAlpha = 0.93;
+  ctx.fillStyle = "rgba(14,10,20,.86)"; ctx.fillRect(x0, y0, bw, bh + 17 + 12);
+  ctx.strokeStyle = "rgba(242,193,78,.7)"; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + 0.5, y0 + 0.5, bw - 1, bh + 17 + 11);
+  ctx.font = `800 11px ${FONT}`; ctx.textBaseline = "middle"; ctx.fillStyle = "#f3e9d2";
+  ctx.textAlign = "right"; ctx.fillText(`☠ ${rv ? rv.n : 0}`, x0 + bw - 5, y0 + 9);
+  ctx.textAlign = "left"; ctx.fillText(`${r.av} ${r.name}`, x0 + 5, y0 + 9, bw - 52);
+  ctx.beginPath(); ctx.rect(x0 + 3, top, bw - 6, bh); ctx.clip();
+  const sh = sheet(r.th), fw = bw - 6;
+  if (sh && sh.fr.grass) {
+    const g = sh.fr.grass, ts = 26;
+    for (let y = top; y < top + bh; y += ts) for (let x = x0 + 3; x < x0 + 3 + fw; x += ts) ctx.drawImage(sh.im, g[0], g[1], g[2], g[3], x, y, ts, ts);
+  } else { ctx.fillStyle = "#4f6a36"; ctx.fillRect(x0 + 3, top, fw, bh); }
+  const wallH = Math.round(bh * 0.2), wallY = top + bh - wallH;
+  if (sh && sh.fr.wall) { const w = sh.fr.wall, ww = (w[2] / w[3]) * wallH * 1.3; for (let x = x0 + 3; x < x0 + 3 + fw; x += ww) ctx.drawImage(sh.im, w[0], w[1], w[2], w[3], x, wallY - wallH * 0.3, ww, wallH * 1.3); }
+  else { ctx.fillStyle = "#6b6478"; ctx.fillRect(x0 + 3, wallY, fw, wallH); }
+  if (rv) rv.f.forEach(([fx, fy, ti, sent], i) => {
+    const type = TYPES_I[ti] || "dokkaebi", name = `${type}_${Math.floor(G.t * 9 + i * 2) % 6}`, f = sh && sh.fr[name];
+    const x = x0 + 3 + 8 + (fx / 1000) * (fw - 16), y = top + 4 + (fy / 1000) * (wallY - top - 4);
+    if (!f) { ctx.fillStyle = sent ? "#ff4a3a" : "#e8d9b0"; ctx.fillRect(x - 3, y - 6, 6, 8); return; }
+    const s = (bh * (type === "boss" ? 0.34 : 0.22)) / f[3];
+    const img = sent ? tintFrame(sh, name, "#ff4a3a", 0.45) : null;
+    if (img) ctx.drawImage(img, x - f[4] * s, y - f[5] * s, f[2] * s, f[3] * s);
+    else ctx.drawImage(sh.im, f[0], f[1], f[2], f[3], x - f[4] * s, y - f[5] * s, f[2] * s, f[3] * s);
+  });
+  if (stale) { ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.fillRect(x0 + 3, top, fw, bh); ctx.fillStyle = "#f3e9d2"; ctx.textAlign = "center"; ctx.fillText(rv ? "…" : "waiting…", x0 + bw / 2, top + bh / 2); }
+  ctx.restore();
+  // wall and pressure bars under the field
+  const by = top + bh + 3, hw = (bw - 9) / 2;
+  const bar = (x, k, col) => { ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.fillRect(x, by, hw, 5); ctx.fillStyle = col; ctx.fillRect(x, by, hw * k, 5); };
+  bar(x0 + 3, (rv ? rv.w : 100) / 100, (rv ? rv.w : 100) > 35 ? "#3aa673" : "#d64933");
+  bar(x0 + 6 + hw, (rv ? rv.p : 0) / 100, "#ff8a4c");
+}
+
 /* ================= Game state ================= */
 const DIFF = { calm: { spd: 0.62, dmg: 0.5 }, normal: { spd: 1, dmg: 1 }, hard: { spd: 1.35, dmg: 1.3 } };
 const TYPES = {
@@ -1489,17 +1846,17 @@ const G = { state: "boot", paused: false, t: 0, enemies: [], shots: [], parts: [
   wave: 0, wall: 100, wallMax: 100, gold: 0, score: 0, combo: 0, rockets: 0, charms: 0, practice: false, bowT: {} };
 const typedLangs = () => (S.both ? [S.from, S.to] : [S.to]);
 
-function newRun(practice = false) {
+function newRun(practice = false, vs = false) {
   setTheme();
   Object.assign(G, {
     practice, practiceNext: 0.4, recorded: false, log: { ok: [], miss: [], keys: 0, bad: 0, time: 0 },
     state: "play", paused: false, wave: 0, wall: 100, wallMax: 100, gold: 0, score: 0, combo: 0, bestCombo: 0,
     keysOK: 0, keysBad: 0, words: 0, perfect: 0, playTime: 0, enemies: [], shots: [], parts: [], floats: [], rings: [], timers: [],
     locked: null, spawnQ: [], spawnT: 0, banner: 0, freeze: 0, shake: 0, rockets: 1, charms: 1, shiftOn: false, bowT: {},
-    upg: { wall: 0, haetae: 0, drum: 0 }, runOk: [], runMiss: [], recent: [], rank0: rankOf(P.k.xp).i,
+    upg: { wall: 0, haetae: 0, drum: 0 }, vs: null, runOk: [], runMiss: [], recent: [], rank0: rankOf(P.k.xp).i,
   });
   hudSig = ""; buildKb();
-  if (practice) { hideOv(); startMusic(); updHud(); } else startWave();
+  if (practice) { hideOv(); startMusic(); updHud(); } else if (vs) vsStart(); else startWave();
 }
 function startWave() {
   G.wave++;
@@ -1646,7 +2003,7 @@ function complete(e) {
   if (!G.practice) G.floats.push({ text: "+" + gain, x: e.x + 30, y: e.y, life: 1, col: "#2a9d8f", small: true });
   speak(w, e.lang);
   if (e.queue.length) { setWord(e, e.queue.shift()); e.y = Math.max(60, e.y - 30); e.flash = 0.2; sndKill(0.6); }
-  else { e.dying = true; e.dieT = 0.15; G.locked = null; sndKill(1); }
+  else { e.dying = true; e.dieT = 0.15; G.locked = null; sndKill(1); if (G.vs) vsKill(e); }
 }
 function archerShot(e) { const a = archerFor(e); G.bowT[a.i] = G.t; return a; }
 function fire(e) { const a = archerShot(e); G.shots.push({ x0: a.x, y0: a.y, e, t: 0, dur: 0.16, fire: false }); }
@@ -1720,10 +2077,11 @@ function update(dt) {
   }
   G.shots = G.shots.filter((s) => !s.hit);
   if (G.practice) return updatePractice(dt);
+  if (G.vs) vsTick(dt);
   if (G.freeze > 0) G.freeze -= dt;
   const alive = G.enemies.filter((e) => !e.dying).length;
-  const maxActive = S.content === "sentences" ? Math.min(2 + Math.floor(G.wave / 3), 5) : Math.min(2 + Math.ceil(G.wave / 2), 8);
-  const interval = clamp(2.9 - G.wave * 0.13, 0.95, 2.9) / DIFF[S.diff].spd;
+  const maxActive = S.content === "sentences" ? Math.min(2 + Math.floor(G.wave / 3), 5) : Math.min(2 + Math.ceil(G.wave / 2), 8) + (G.vs ? Math.round(G.vs.p * 0.03) : 0);
+  const interval = clamp(2.9 - G.wave * 0.13, 0.95, 2.9) / DIFF[S.diff].spd / (G.vs ? 1 + G.vs.p * 0.013 : 1);
   G.spawnT -= dt;
   if (G.spawnT <= 0 && G.spawnQ.length && alive < maxActive) {
     if (G.spawnQ[0] === "boss" && alive > 0) G.spawnT = 0.5;
@@ -1762,7 +2120,7 @@ function hitWall(e) {
   if (G.locked === e) G.locked = null;
   sndWall(); speak(e.w, e.lang);
   updBar();
-  if (G.wall <= 0) { G.wall = 0; gameOver(); }
+  if (G.wall <= 0) { G.wall = 0; if (G.vs) vsEnd(false, "wall"); else gameOver(); }
 }
 function sparks(x, y, col, n) { for (let i = 0; i < n; i++) G.parts.push({ x, y, vx: rnd(-90, 90), vy: rnd(-140, 20), life: rnd(0.25, 0.5), col, s: rnd(1.5, 3) }); }
 function boom(x, y, col, n) {
@@ -1782,9 +2140,9 @@ function recordRun() {
   k.keys += G.keysOK; k.bad += G.keysBad; k.words += G.words; k.time += Math.round(G.playTime); k.sessions++; k.perfect += G.perfect;
   if (G.playTime >= 20 && G.keysOK >= 30) k.bestKpm = Math.max(k.bestKpm, sk);
   k.bestStreak = Math.max(k.bestStreak, G.bestCombo);
-  if (!G.practice) { k.bestScore = Math.max(k.bestScore, G.score); k.waves[T.id] = Math.max(k.waves[T.id] || 0, G.wave - (G.state === "over" ? 1 : 0)); }
-  k.xp += G.words * 10 + (G.practice ? 0 : Math.max(0, G.wave - 1) * 25) + Math.floor(G.bestCombo / 5);
-  P.hist.push({ d: Date.now(), m: G.practice ? "practice" : "defense", pr: S.from + ">" + S.to + (S.both ? "*" : ""), th: T.id, w: G.practice ? 0 : G.wave,
+  if (!G.practice && !G.vs) { k.bestScore = Math.max(k.bestScore, G.score); k.waves[T.id] = Math.max(k.waves[T.id] || 0, G.wave - (G.state === "over" ? 1 : 0)); }
+  k.xp += G.words * 10 + (G.practice || G.vs ? 0 : Math.max(0, G.wave - 1) * 25) + (G.vs && G.vs.win ? 50 : 0) + Math.floor(G.bestCombo / 5);
+  P.hist.push({ d: Date.now(), m: G.practice ? "practice" : G.vs ? "versus" : "defense", pr: S.from + ">" + S.to + (S.both ? "*" : ""), th: T.id, w: G.practice ? 0 : G.vs ? (G.vs.win ? 1 : 0) : G.wave,
     sc: G.score, words: G.words, acc: acc(G.keysOK, G.keysBad), kpm: sk, str: G.bestCombo, t: Math.round(G.playTime) });
   if (P.hist.length > 100) P.hist.splice(0, P.hist.length - 100);
   saveNow();
@@ -1898,7 +2256,8 @@ function whoHTML(p, act, go) {
 const mtog = (key, label, sub) => `<div class="tog mini ${S[key] ? "on" : ""}" data-tog="${key}" title="${esc(sub)}"><span>${label}<small>${sub}</small></span><div class="sw"></div></div>`;
 function showTitle() {
   if (G.state === "play" || G.state === "shop") recordRun();
-  G.state = "title"; G.paused = false; G.practice = false; G.enemies = []; G.locked = null; stopMusic(); setTheme(); hudSig = ""; updHud(); buildKb();
+  if (VS.phase !== "idle") vsClose();
+  G.state = "title"; G.paused = false; G.practice = false; G.vs = null; G.enemies = []; G.locked = null; stopMusic(); setTheme(); hudSig = ""; updHud(); buildKb();
   const L4 = LANGS.map((l) => [l, LNAME[l], LEN[l]]);
   const th = THEMES[S.theme === "auto" ? S.from : S.theme];
   const full = document.fullscreenEnabled ? `<button class="btn" data-act="fullscreen" title="Full screen"><span>⛶</span>Full</button>` : "";
@@ -1918,9 +2277,10 @@ function showTitle() {
     ${segH("diff", [["calm", "Calm", "Slow enemies, soft hits"], ["normal", "Normal"], ["hard", "Hard", "Fast and painful"]], S.diff)}
     <div class="lrow"><label>Castle</label>${segH("theme", [["auto", "Auto", "Follows the meaning language"], ["ko", "성", "Korean fortress"], ["es", "Castillo", "Spanish castle"], ["en", "Fort", "English fortress"], ["ja", "城", "Japanese castle"]], S.theme)}</div>
     <p class="note">${esc(th.name)} · vs ${esc(th.foes)}</p>
-    <div class="row">
+    <div class="row modes">
       <button class="btn big" data-act="play" data-primary title="Defend the castle (Enter)">⚔ PLAY</button>
       <button class="btn big go" data-act="practice" title="One word at a time, big letters, nothing reaches the wall">✎ PRACTICE</button>
+      <button class="btn big vs" data-act="versus" title="Play against someone on another device, with a short code">⚔ VERSUS</button>
     </div>
     <div class="row icons">
       <button class="btn" data-act="words" title="Your word book: progress, topics and your own words"><span>📖</span>Words</button>
@@ -1963,7 +2323,7 @@ function showStats() {
   const waves = LANGS.filter((l) => k.waves[l]).map((l) => `${esc(THEMES[l].name)} ${k.waves[l]}`).join(" · ");
   const rows = P.hist.slice(-5).reverse().map((x) => {
     const [a, b] = (x.pr || "en>ko").replace("*", "").split(">");
-    return `<tr><td>${new Date(x.d).toLocaleDateString(undefined, { month: "short", day: "numeric" })} ${x.m === "practice" ? "📝" : "🏹"} ${esc(a)}→${esc(b)}${x.pr.endsWith("*") ? "⇄" : ""}</td><td>${x.m === "practice" ? "–" : x.w}</td><td>${x.words}</td><td>${x.acc}%</td><td>${x.kpm}</td><td>${x.str}</td></tr>`;
+    return `<tr><td>${new Date(x.d).toLocaleDateString(undefined, { month: "short", day: "numeric" })} ${x.m === "practice" ? "📝" : x.m === "versus" ? "⚔" : "🏹"} ${esc(a)}→${esc(b)}${x.pr.endsWith("*") ? "⇄" : ""}</td><td>${x.m === "practice" ? "–" : x.m === "versus" ? (x.w ? "W" : "L") : x.w}</td><td>${x.words}</td><td>${x.acc}%</td><td>${x.kpm}</td><td>${x.str}</td></tr>`;
   }).join("");
   showOv(`<div class="panel fit">
     <button class="who" data-act="profiles" title="Switch player"><span class="av">${esc(P.av)}</span><span><b>${esc(P.name)}</b><small>${r.ic} ${esc(r.name)} · ${k.xp} XP${r.next ? ` · ${r.next - k.xp} to the next rank` : ""}</small></span><span class="go">Players ›</span></button>
@@ -2029,6 +2389,10 @@ const HELP = {
       <li><b>Recall</b> hides the word until halfway. <b>Sentences</b> swaps words for short everyday sentences.</li>
       <li>Each <b>player</b> keeps their own stats: keys per minute, longest streak, accuracy, words mastered, best waves, a rank and a session history. Edit the name and picture from Stats.</li>
       <li><b>Finger guide</b> (Settings) colours the keys by finger and shows two hands reaching for the next key.</li></ul>`],
+    ["Versus", `<p>Two castles on two devices: each player defends their own, in their own languages.</p>
+      <ul><li>One player taps <b>Create a match</b> and reads out the 4-letter code; the other types it and taps <b>Join</b>. Both need the same <b>server</b> address (see the server folder in the repo).</li>
+      <li>Every enemy you defeat raises your rival's <b>pressure</b> 🔥: their enemies come faster and more at once. Long words, bosses, clean words and streaks of 10 push harder. Pressure fades slowly.</li>
+      <li>At full pressure an extra monster, marked red, charges the rival's wall. Your rival's field is in the corner. The last wall standing wins.</li></ul>`],
   ],
   es: [
     ["Batalla", `<p>Los monstruos cargan contra tu castillo, cada uno con una palabra en su estandarte. <b>Escribe la palabra</b> y tus arqueros abaten a ese corredor.</p>
@@ -2044,6 +2408,10 @@ const HELP = {
       <li><b>Recall</b> oculta la palabra hasta la mitad. <b>Sentences</b> cambia palabras por frases cortas.</li>
       <li>Cada <b>jugador</b> guarda sus estadísticas: pulsaciones por minuto, racha más larga, precisión, palabras dominadas, mejores oleadas, un rango y el historial. Nombre e imagen editables desde Stats.</li>
       <li><b>Finger guide</b> (Ajustes) colorea las teclas por dedo y muestra dos manos alcanzando la siguiente tecla.</li></ul>`],
+    ["Duelo", `<p>Dos castillos en dos dispositivos: cada jugador defiende el suyo, en sus propios idiomas.</p>
+      <ul><li>Un jugador pulsa <b>Create a match</b> y dice el código de 4 letras; el otro lo escribe y pulsa <b>Join</b>. Los dos necesitan la misma dirección de <b>servidor</b> (mira la carpeta server del repositorio).</li>
+      <li>Cada enemigo que derrotas sube la <b>presión</b> 🔥 de tu rival: sus enemigos llegan más rápido y en más número. Las palabras largas, los jefes, las palabras sin fallos y las rachas de 10 empujan más. La presión baja poco a poco.</li>
+      <li>Con la presión al máximo, un monstruo extra, marcado en rojo, carga contra la muralla del rival. El campo de tu rival está en la esquina. Gana la última muralla en pie.</li></ul>`],
   ],
 };
 let helpPage = 0;
@@ -2138,6 +2506,14 @@ $("#ov").addEventListener("click", (ev) => {
     case "play": case "practice":
       if (!S.seenHelp) { S.seenHelp = true; save(); G.helpBack = t.dataset.act; return showHelp(t.dataset.act); }
       return newRun(t.dataset.act === "practice");
+    case "versus": return showVersus();
+    case "vshost": return vsOpen("host", "");
+    case "vsjoin": return vsOpen("join", ($("#vscode") || {}).value || "");
+    case "vscancel": vsClose(); return showVersus();
+    case "vsagain": return vsAgain();
+    case "vsleave": vsClose(); return showTitle();
+    case "vsback": return hideOv();
+    case "vsquit": return vsQuit();
     case "next": return startWave();
     case "menu": return showTitle();
     case "quit": recordRun(); return showTitle();
@@ -2181,6 +2557,7 @@ $("#ov").addEventListener("click", (ev) => {
 });
 function pause() {
   if (G.state !== "play") return;
+  if (G.vs) return vsPause();
   G.paused = true; stopMusic();
   showOv(`<div class="panel" style="margin-top:12vh">
     <h2>Paused</h2>
@@ -2193,7 +2570,7 @@ function pause() {
 }
 function resume() { if (G.state !== "play") return; G.paused = false; hideOv(); startMusic(); }
 $("#bpause").addEventListener("click", () => { ac(); if (G.state === "play") (G.paused ? resume() : pause()); });
-document.addEventListener("visibilitychange", () => { if (document.hidden && G.state === "play" && !G.paused) pause(); if (document.hidden) saveNow(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && G.state === "play" && !G.paused && !G.vs) pause(); if (document.hidden) saveNow(); });
 addEventListener("pagehide", saveNow);
 function toggleFull() {
   try {
@@ -2401,7 +2778,7 @@ addEventListener("keydown", (e) => {
 /* ================= HUD / bar ================= */
 let hudSig = "";
 function updHud() {
-  const sig = [T.id, G.state, G.practice, G.words, G.keysOK, G.keysBad, G.wave, Math.ceil(G.wall), G.wallMax, G.gold, G.score, G.rockets, G.charms].join();
+  const sig = [T.id, G.state, G.practice, G.words, G.keysOK, G.keysBad, G.wave, Math.ceil(G.wall), G.wallMax, G.gold, G.score, G.rockets, G.charms, G.vs ? Math.round(G.vs.p) + "/" + G.vs.kills : ""].join();
   if (sig === hudSig) return;
   hudSig = sig;
   const ri = $("#ri"), ci = $("#ci"), nr = $("#nrk"), nc = $("#nch");
@@ -2418,6 +2795,7 @@ function updHud() {
   $("#hpt").textContent = Math.ceil(G.wall) + " / " + G.wallMax;
   $("#hgold").textContent = "🪙 " + (G.gold || 0);
   $("#hscore").textContent = G.score || 0;
+  if (G.vs) { $("#hwave").textContent = "⚔ " + T.wave(G.wave || 1); $("#hgold").textContent = "🔥 " + Math.round(G.vs.p) + "%"; $("#hscore").textContent = "☠ " + G.vs.kills; }
   if (ri) {
     ri.textContent = T.items.rocket[0]; ci.textContent = T.items.charm[0];
     nr.textContent = G.rockets ?? 0; nr.closest(".k").disabled = !G.rockets;
@@ -2650,7 +3028,7 @@ new ResizeObserver(() => resize()).observe($("#stage"));
   updBar();
 })();
 window.COH = { G, get P() { return P; }, S, BANK: () => BANK, target, feed, isDone, nextCh, keyFor, compose, jaUnits, laUnits, koUnits, press, tokOf, SPACE,
-  newRun, startWave, useRocket, useCharm, parseCustom, THEMES, setTheme, showTitle, PROFILES: () => PROFILES, DB };
+  newRun, startWave, useRocket, useCharm, parseCustom, THEMES, setTheme, showTitle, PROFILES: () => PROFILES, DB, VS, vsSend, showVersus };
 </script>
 </body>
 </html>

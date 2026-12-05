@@ -30,7 +30,7 @@ The game works on phones, tablets and computers. On a phone you type on the scre
 - **Words / Sentences / Both** chooses what the enemies carry. In *Both*, longer sentences appear as the waves get harder.
 - **Calm / Normal / Hard** sets how fast enemies walk and how hard they hit the wall.
 - **Castle**: *Auto* picks the castle of the meaning language; you can also pick one.
-- **PLAY** starts the defence; **PRACTICE** starts the calm mode.
+- **PLAY** starts the defence; **PRACTICE** starts the calm mode; **VERSUS** plays against someone on another device.
 - Along the bottom: the **Words** book, **Settings**, **Help**, **Players** and, on computers, **Full screen**.
 
 ## Battle
@@ -53,6 +53,19 @@ The calm mode. One word or sentence at a time appears in big letters in the top 
 - **Enter** (⏭ on the screen keyboard) skips the word and shows the answer; skipped words come back more often.
 - **Tab** (🔊) says the word aloud.
 - **Pause** (Esc or ⏸) ▸ **End session** shows your results: words, accuracy, keys per minute, best streak, and the words you typed or skipped.
+
+## Versus
+
+Two players, two devices, two castles. Each of you defends your own castle in your own languages: one can type Korean while the other types Spanish.
+
+- **Pressure** 🔥. Every monster you defeat raises your rival's pressure, and theirs raises yours. Under pressure, monsters come faster and more of them run at once; a red glow at the top of the field shows it. Long words, bosses, words typed without a mistake and streaks of 10 or more push harder. Pressure fades slowly by itself.
+- **Full pressure** sends an extra monster, tinted red and marked with the rival's name, at the wall of the player under pressure.
+- **Your rival's field** is in the top corner: their monsters, their wall (green bar) and their pressure (orange bar). The HUD shows your own pressure 🔥 and how many monsters you defeated ☠.
+- The match has no waves and no market: the level climbs every 40 seconds, with a boss every fourth level. **The last wall standing wins.** Fire arrows (**Enter**) and the freeze (**Tab**) work as usual.
+- **Esc** or ⏸ does not pause a match (your rival keeps playing): it opens a menu where you can leave, which counts as a defeat.
+- After a match, **Rematch** starts a new one when both players press it.
+
+**Starting a match.** Both players need the same **server** address (a small program that pairs you, see [server/README.md](../server/README.md)). In **⚔ VERSUS**, one player presses **Create a match** and gets a 4-letter code; the other types the code and presses **Join**. The code works once, for 10 minutes. When it can, the game links the two devices directly; otherwise the server passes the moves along. Only your name, picture, languages and the match itself go through it.
 
 ## Typing each language
 
@@ -192,7 +205,7 @@ gato = cat [a pet]
 | Enter | fire arrows | skip the word |
 | Tab | freeze | say the word |
 | Backspace | let go of the target | let go |
-| Esc | let go, or pause | pause |
+| Esc | let go, or pause (in versus: the leave menu) | pause |
 
 ## Troubleshooting
 
