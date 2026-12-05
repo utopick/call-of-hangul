@@ -1376,7 +1376,7 @@ function drawEnemy(e) {
   e.r = h / 2;
   const feet = e.y + h / 2;
   if (e.type !== "ghost") { ctx.fillStyle = "rgba(0,0,0,.26)"; ctx.beginPath(); ctx.ellipse(e.x, feet - 2 * s, w * 0.34, 5 * s, 0, 0, 7); ctx.fill(); }
-  ctx.globalAlpha = e.dying ? 0.55 : e.type === "ghost" ? 0.92 : 1;
+  ctx.globalAlpha = (e.dying ? 0.55 : e.type === "ghost" ? 0.92 : 1) * (e.pf ? clamp(e.t / 0.3, 0, 1) : 1);
   const v = e.flash > 0 ? tintFrame(sh, name, "#ff4a3a", 0.6) : G.freeze > 0 && !e.dying ? tintFrame(sh, name, "#9fd0ff", 0.45) : e.sent ? tintFrame(sh, name, "#ff3a2a", 0.3) : null;
   const x = e.x - f[4] * s, y = feet - hover - f[5] * s;
   if (v) ctx.drawImage(v, x, y, w, h); else ctx.drawImage(sh.im, f[0], f[1], f[2], f[3], x, y, w, h);
@@ -1420,6 +1420,7 @@ function render() {
   if (SCENE.bg) ctx.drawImage(SCENE.bg, 0, 0, W, H); else { ctx.fillStyle = "#2c3a33"; ctx.fillRect(0, 0, W, H); }
   drawAmbient();
   if (play) drawUpgrades();
+  if (play && G.vs) drawRivalWall();
   for (const e of list) drawEnemy(e);
   if (SCENE.fort) ctx.drawImage(SCENE.fort, 0, 0, W, H);
   if (G.wallMax && play && !G.practice) {
@@ -1457,13 +1458,13 @@ function render() {
       }
     }
     G.poofs = (G.poofs || []).filter((p) => G.t - p.t0 < 0.44);
-    for (const p of G.poofs) blit(ctx, sh, "poof_" + Math.min(3, Math.floor((G.t - p.t0) / 0.11)), p.x, p.y, SC * 0.9);
+    for (const p of G.poofs) blit(ctx, sh, "poof_" + Math.min(3, Math.floor((G.t - p.t0) / 0.11)), p.x, p.y, SC * (p.s || 0.9));
     for (const p of G.parts) { ctx.globalAlpha = clamp(p.life * 2, 0, 1); ctx.fillStyle = p.col; const z = (p.s > 3 ? 4 : 3) * SC; ctx.fillRect(Math.round(p.x), Math.round(p.y), z, z); }
     ctx.globalAlpha = 1;
     for (const r of G.rings) { ctx.strokeStyle = `rgba(242,193,78,${r.life})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, 7); ctx.stroke(); }
   }
   ctx.restore();
-  if (play && G.vs) { drawPressure(); drawRival(); }
+  if (play && G.vs) { drawPressure(); drawRivalPlate(); }
   if (play) {
     if (G.practice) { const e = G.enemies.find((x) => !x.dying) || G.enemies[0]; if (e) drawBig(e); }
     else { for (const e of list) if (e !== L && !e.dying) drawLabel(e); if (L) drawLabel(L); }
@@ -1615,11 +1616,14 @@ const num = (v, lo, hi) => clamp(Number.isFinite(+v) ? +v : 0, lo, hi);
 function vsGame(d) {
   if (!d || typeof d !== "object" || VS.phase !== "live") return;
   switch (d.k) {
-    case "s":
+    case "s": {
+      const before = VS.rv ? VS.rv.w : 100;
       VS.rv = { w: num(d.w, 0, 100), p: num(d.p, 0, 100), n: num(d.n, 0, 1e5) | 0, c: num(d.c, 0, 1e5) | 0, m: num(d.m, 0, 2000) | 0,
         f: (Array.isArray(d.f) ? d.f : []).slice(0, 16).filter(Array.isArray).map((a) => [num(a[0], 0, 1000), num(a[1], 0, 1000), num(a[2], 0, 4) | 0, a[3] ? 1 : 0]) };
       VS.rvT = performance.now();
+      if (VS.rv.w < before && G.vs && G.state === "play") { const x = rnd(40, W - 40), y = vsTopH() * 0.55; (G.poofs || (G.poofs = [])).push({ x, y, t0: G.t, s: 1.1 }); sparks(x, y, "#b9ad9a", 10); }
       return;
+    }
     case "hit": if (G.vs && !G.vs.done && G.state === "play") vsPressure(num(d.a, 0, 40)); return;
     case "over": if (G.vs && !G.vs.done) vsEnd(true, "wall"); return;
     case "bye": vsLost("left"); return;
@@ -1682,7 +1686,7 @@ function vsSendFoe() {
   const type = G.wave >= 6 ? (Math.random() < 0.5 ? "reaper" : "tiger") : G.wave >= 3 ? "ghost" : "dokkaebi";
   spawn(type);
   const e = G.enemies[G.enemies.length - 1];
-  e.sent = true; e.col = "#d64933"; G.vs.got++;
+  e.sent = true; e.col = "#d64933"; G.vs.got++; vsPuff(e, true);
   G.floats.push({ text: `⚔ ${VS.rival ? VS.rival.name : ""}`, x: e.x, y: e.y + 40, life: 2, col: "#ff6b57" });
   sndDrum();
 }
@@ -1794,44 +1798,61 @@ function drawPressure() {
   g.addColorStop(0, `rgba(214,50,30,${a})`); g.addColorStop(1, "rgba(214,50,30,0)");
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, G.wallY * 0.45);
 }
-function drawRival() {
+/** Height of the rival's wall band across the top of the field. Monsters step out of it. */
+const vsTopH = () => Math.round(30 * SC + 14);
+/** A monster appears in a puff of smoke just under the rival's wall, and fades in. */
+function vsPuff(e, big) {
+  e.pf = true;
+  (G.poofs || (G.poofs = [])).push({ x: e.x, y: e.y + 6 * SC, t0: G.t, s: big ? 1.6 : 1.25 });
+  for (let i = 0; i < (big ? 22 : 12); i++) {
+    const a = rnd(0, 6.28), sp = rnd(20, 90);
+    G.parts.push({ x: e.x + rnd(-10, 10), y: e.y + rnd(-6, 10), vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6 - 20, life: rnd(0.3, 0.6), col: big ? "#ff6b57" : "rgba(220,214,200,.8)", s: rnd(2.5, 4.5) });
+  }
+}
+/** The rival's castle wall, their own castle's art, across the top. Cracks show the damage it has taken. */
+function drawRivalWall() {
+  const r = VS.rival;
+  if (!r) return;
+  const sh = sheet(r.th), band = vsTopH(), rv = VS.rv;
+  const sg = ctx.createLinearGradient(0, band - 4, 0, band + 22 * SC);
+  sg.addColorStop(0, "rgba(10,6,16,.45)"); sg.addColorStop(1, "rgba(10,6,16,0)");
+  ctx.fillStyle = sg; ctx.fillRect(0, band - 4, W, 26 * SC);
+  if (sh && sh.fr.wall) {
+    const w = sh.fr.wall, th = band * 1.25, tw = (w[2] / w[3]) * th;
+    for (let x = ((W % tw) / 2) - tw; x < W; x += tw) ctx.drawImage(sh.im, w[0], w[1], w[2], w[3], x, band - th, tw, th);
+    if (sh.fr.banner) for (const fx of W < 520 ? [0.16, 0.84] : [0.12, 0.38, 0.62, 0.88]) blit(ctx, sh, "banner", W * fx, band - 2, SC * 0.45);
+  } else { ctx.fillStyle = "#5a5468"; ctx.fillRect(0, 0, W, band); }
+  const dmg = rv ? 1 - rv.w / 100 : 0, R = seeded(31);
+  ctx.strokeStyle = "rgba(14,8,18,.85)"; ctx.lineWidth = 1.5 * SC;
+  for (let i = 0; i < Math.floor(dmg * 14); i++) {
+    let x = R() * W, y = R() * band * 0.5; ctx.beginPath(); ctx.moveTo(x, y);
+    for (let j = 0; j < 4; j++) { x += (R() - 0.5) * 12; y += 3 + R() * 6; ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
+}
+/** Who is behind that wall: name, kills, and their wall and pressure bars, on a plaque in the middle. */
+function drawRivalPlate() {
   const r = VS.rival, rv = VS.rv;
   if (!r) return;
-  const bw = Math.round(clamp(W * 0.3, 128, 250)), bh = Math.round(bw * 0.5), x0 = W - bw - 6, y0 = 6, top = y0 + 17;
-  const stale = !rv || performance.now() - VS.rvT > 2500;
+  const stale = !rv || performance.now() - VS.rvT > 2500, band = vsTopH();
+  ctx.font = `800 12px ${FONT}`;
+  const label = `${r.av} ${r.name}`, kills = `☠ ${rv ? rv.n : 0}`;
+  const pw = Math.min(W * 0.62, Math.max(150, ctx.measureText(label).width + ctx.measureText(kills).width + 34)), ph = 30, x0 = (W - pw) / 2, y0 = Math.max(2, band * 0.5 - ph / 2 - 2);
   ctx.save();
-  ctx.globalAlpha = 0.93;
-  ctx.fillStyle = "rgba(14,10,20,.86)"; ctx.fillRect(x0, y0, bw, bh + 17 + 12);
-  ctx.strokeStyle = "rgba(242,193,78,.7)"; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + 0.5, y0 + 0.5, bw - 1, bh + 17 + 11);
-  ctx.font = `800 11px ${FONT}`; ctx.textBaseline = "middle"; ctx.fillStyle = "#f3e9d2";
-  ctx.textAlign = "right"; ctx.fillText(`☠ ${rv ? rv.n : 0}`, x0 + bw - 5, y0 + 9);
-  ctx.textAlign = "left"; ctx.fillText(`${r.av} ${r.name}`, x0 + 5, y0 + 9, bw - 52);
-  ctx.beginPath(); ctx.rect(x0 + 3, top, bw - 6, bh); ctx.clip();
-  const sh = sheet(r.th), fw = bw - 6;
-  if (sh && sh.fr.grass) {
-    const g = sh.fr.grass, ts = 26;
-    for (let y = top; y < top + bh; y += ts) for (let x = x0 + 3; x < x0 + 3 + fw; x += ts) ctx.drawImage(sh.im, g[0], g[1], g[2], g[3], x, y, ts, ts);
-  } else { ctx.fillStyle = "#4f6a36"; ctx.fillRect(x0 + 3, top, fw, bh); }
-  const wallH = Math.round(bh * 0.2), wallY = top + bh - wallH;
-  if (sh && sh.fr.wall) { const w = sh.fr.wall, ww = (w[2] / w[3]) * wallH * 1.3; for (let x = x0 + 3; x < x0 + 3 + fw; x += ww) ctx.drawImage(sh.im, w[0], w[1], w[2], w[3], x, wallY - wallH * 0.3, ww, wallH * 1.3); }
-  else { ctx.fillStyle = "#6b6478"; ctx.fillRect(x0 + 3, wallY, fw, wallH); }
-  if (rv) rv.f.forEach(([fx, fy, ti, sent], i) => {
-    const type = TYPES_I[ti] || "dokkaebi", name = `${type}_${Math.floor(G.t * 9 + i * 2) % 6}`, f = sh && sh.fr[name];
-    const x = x0 + 3 + 8 + (fx / 1000) * (fw - 16), y = top + 4 + (fy / 1000) * (wallY - top - 4);
-    if (!f) { ctx.fillStyle = sent ? "#ff4a3a" : "#e8d9b0"; ctx.fillRect(x - 3, y - 6, 6, 8); return; }
-    const s = (bh * (type === "boss" ? 0.34 : 0.22)) / f[3];
-    const img = sent ? tintFrame(sh, name, "#ff4a3a", 0.45) : null;
-    if (img) ctx.drawImage(img, x - f[4] * s, y - f[5] * s, f[2] * s, f[3] * s);
-    else ctx.drawImage(sh.im, f[0], f[1], f[2], f[3], x - f[4] * s, y - f[5] * s, f[2] * s, f[3] * s);
-  });
-  if (stale) { ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.fillRect(x0 + 3, top, fw, bh); ctx.fillStyle = "#f3e9d2"; ctx.textAlign = "center"; ctx.fillText(rv ? "…" : "waiting…", x0 + bw / 2, top + bh / 2); }
+  ctx.globalAlpha = stale ? 0.6 : 0.94;
+  ctx.fillStyle = "rgba(14,10,20,.85)"; ctx.fillRect(x0, y0, pw, ph);
+  ctx.strokeStyle = "rgba(242,193,78,.75)"; ctx.lineWidth = 1.5; ctx.strokeRect(x0 + 0.5, y0 + 0.5, pw - 1, ph - 1);
+  ctx.textBaseline = "middle"; ctx.fillStyle = "#f3e9d2";
+  ctx.textAlign = "right"; ctx.fillText(kills, x0 + pw - 6, y0 + 10);
+  ctx.textAlign = "left"; ctx.fillText(label, x0 + 6, y0 + 10, pw - ctx.measureText(kills).width - 18);
+  const by = y0 + 21, hw = (pw - 15) / 2, wl = rv ? rv.w : 100;
+  const bar = (x, k, col) => { ctx.fillStyle = "rgba(255,255,255,.14)"; ctx.fillRect(x, by, hw, 5); ctx.fillStyle = col; ctx.fillRect(x, by, hw * k, 5); };
+  bar(x0 + 6, wl / 100, wl > 35 ? "#3aa673" : "#d64933");
+  bar(x0 + 9 + hw, (rv ? rv.p : 0) / 100, "#ff8a4c");
   ctx.restore();
-  // wall and pressure bars under the field
-  const by = top + bh + 3, hw = (bw - 9) / 2;
-  const bar = (x, k, col) => { ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.fillRect(x, by, hw, 5); ctx.fillStyle = col; ctx.fillRect(x, by, hw * k, 5); };
-  bar(x0 + 3, (rv ? rv.w : 100) / 100, (rv ? rv.w : 100) > 35 ? "#3aa673" : "#d64933");
-  bar(x0 + 6 + hw, (rv ? rv.p : 0) / 100, "#ff8a4c");
 }
+/** How high a monster may be pushed back: in versus, not into the rival's wall. */
+const yTop = (d) => (G.vs ? vsTopH() + 10 * SC : d);
 
 /* ================= Game state ================= */
 const DIFF = { calm: { spd: 0.62, dmg: 0.5 }, normal: { spd: 1, dmg: 1 }, hard: { spd: 1.35, dmg: 1.3 } };
@@ -1919,9 +1940,10 @@ function spawn(type) {
   let x = W / 2, tries = 0;
   do { x = rnd(50, W - 50); tries++; } while (tries < 12 && G.enemies.some((e) => e.y < 150 && Math.abs(e.x - x) < 90));
   const cols = ["#d64933", "#3f7fd6", "#3aa673", "#a05cd6"];
-  const e = { type, th: T.id, lang: d.lang, from: d.from, x, y: type === "boss" ? 70 : 58, r: R_ART[type] * PS, ph: Math.random() * 7, t: 0, flash: 0, col: cols[(Math.random() * cols.length) | 0], queue: words.slice(1), total: words.length };
+  const e = { type, th: T.id, lang: d.lang, from: d.from, x, y: G.vs ? vsTopH() + (type === "boss" ? 26 : 14) * SC : type === "boss" ? 70 : 58, r: R_ART[type] * PS, ph: Math.random() * 7, t: 0, flash: 0, col: cols[(Math.random() * cols.length) | 0], queue: words.slice(1), total: words.length };
   setWord(e, words[0]);
   G.enemies.push(e);
+  if (G.vs) vsPuff(e);
 }
 function setWord(e, w) {
   e.w = w; e.tgt = target(w, e.lang); e.st = { u: 0, buf: "" }; e.errs = 0; e.code = firstCode(w, e.lang);
@@ -2002,7 +2024,7 @@ function complete(e) {
   G.floats.push({ text: gloss(w, e.lang) + "  =  " + gloss(w, e.from), x: e.x, y: e.y - e.r - 34, life: 1.8, col: "#f2c14e" });
   if (!G.practice) G.floats.push({ text: "+" + gain, x: e.x + 30, y: e.y, life: 1, col: "#2a9d8f", small: true });
   speak(w, e.lang);
-  if (e.queue.length) { setWord(e, e.queue.shift()); e.y = Math.max(60, e.y - 30); e.flash = 0.2; sndKill(0.6); }
+  if (e.queue.length) { setWord(e, e.queue.shift()); e.y = Math.max(yTop(60), e.y - 30); e.flash = 0.2; sndKill(0.6); }
   else { e.dying = true; e.dieT = 0.15; G.locked = null; sndKill(1); if (G.vs) vsKill(e); }
 }
 function archerShot(e) { const a = archerFor(e); G.bowT[a.i] = G.t; return a; }
@@ -2030,7 +2052,7 @@ function useRocket() {
     if (t.gone || t.dying) return;
     G.floats.push({ text: "🔥 " + gloss(t.w, t.lang) + "  =  " + gloss(t.w, t.from), x: t.x, y: t.y - t.r - 34, life: 1.8, col: "#ff8a4c" });
     boom(t.x, t.y, "#ff8a4c", 30);
-    if (t.queue.length) { setWord(t, t.queue.shift()); t.y = Math.max(60, t.y - 40); }
+    if (t.queue.length) { setWord(t, t.queue.shift()); t.y = Math.max(yTop(60), t.y - 40); }
     else { t.dying = true; t.dieT = 0; if (G.locked === t) G.locked = null; }
     updBar();
   } });
@@ -2046,7 +2068,7 @@ function useCharm() {
 }
 function drumBlast() {
   const kb = 25 + 15 * G.upg.drum;
-  for (const e of G.enemies) if (!e.dying) e.y = Math.max(50, e.y - kb);
+  for (const e of G.enemies) if (!e.dying) e.y = Math.max(yTop(50), e.y - kb);
   const o = tower();
   G.rings.push({ x: o.x, y: o.y, r: 10, life: 0.6 });
   sndDrum();
@@ -2072,7 +2094,7 @@ function update(dt) {
     if (s.t >= s.dur && !s.hit) {
       s.hit = true;
       const e = s.e;
-      if (!s.fire && !e.gone) { if (!e.dying && !G.practice) e.y = Math.max(50, e.y - (e.type === "boss" ? 1.5 : 5)); sparks(e.x, e.y, "#f2c14e", 5); }
+      if (!s.fire && !e.gone) { if (!e.dying && !G.practice) e.y = Math.max(yTop(50), e.y - (e.type === "boss" ? 1.5 : 5)); sparks(e.x, e.y, "#f2c14e", 5); }
     }
   }
   G.shots = G.shots.filter((s) => !s.hit);
@@ -2392,7 +2414,7 @@ const HELP = {
     ["Versus", `<p>Two castles on two devices: each player defends their own, in their own languages.</p>
       <ul><li>One player taps <b>Create a match</b> and reads out the 4-letter code; the other types it and taps <b>Join</b>. Both need the same <b>server</b> address (see the server folder in the repo).</li>
       <li>Every enemy you defeat raises your rival's <b>pressure</b> 🔥: their enemies come faster and more at once. Long words, bosses, clean words and streaks of 10 push harder. Pressure fades slowly.</li>
-      <li>At full pressure an extra monster, marked red, charges the rival's wall. Your rival's field is in the corner. The last wall standing wins.</li></ul>`],
+      <li>Across the top is your rival's wall: your monsters step out of it in a puff of smoke, and it cracks as their castle takes hits. At full pressure an extra monster, marked red, charges the rival's wall. The last wall standing wins.</li></ul>`],
   ],
   es: [
     ["Batalla", `<p>Los monstruos cargan contra tu castillo, cada uno con una palabra en su estandarte. <b>Escribe la palabra</b> y tus arqueros abaten a ese corredor.</p>
@@ -2411,7 +2433,7 @@ const HELP = {
     ["Duelo", `<p>Dos castillos en dos dispositivos: cada jugador defiende el suyo, en sus propios idiomas.</p>
       <ul><li>Un jugador pulsa <b>Create a match</b> y dice el código de 4 letras; el otro lo escribe y pulsa <b>Join</b>. Los dos necesitan la misma dirección de <b>servidor</b> (mira la carpeta server del repositorio).</li>
       <li>Cada enemigo que derrotas sube la <b>presión</b> 🔥 de tu rival: sus enemigos llegan más rápido y en más número. Las palabras largas, los jefes, las palabras sin fallos y las rachas de 10 empujan más. La presión baja poco a poco.</li>
-      <li>Con la presión al máximo, un monstruo extra, marcado en rojo, carga contra la muralla del rival. El campo de tu rival está en la esquina. Gana la última muralla en pie.</li></ul>`],
+      <li>Arriba está la muralla de tu rival: tus monstruos salen de ella en una nube de humo, y se agrieta cuando su castillo recibe golpes. Con la presión al máximo, un monstruo extra, marcado en rojo, carga contra la muralla del rival. Gana la última muralla en pie.</li></ul>`],
   ],
 };
 let helpPage = 0;
@@ -3007,7 +3029,7 @@ const speak = (w, l, force) => w && w.f[l] && speakText(w.f[l].text.replace(/[¿
 
 /* ================= Toast / loop / boot ================= */
 let toastT = 0;
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1900); }
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.style.top = G.vs && G.state === "play" ? 56 + vsTopH() + 8 + "px" : ""; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1900); }
 let last = performance.now(), barSig = "";
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;

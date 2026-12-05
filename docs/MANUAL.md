@@ -60,7 +60,7 @@ Two players, two devices, two castles. Each of you defends your own castle in yo
 
 - **Pressure** 🔥. Every monster you defeat raises your rival's pressure, and theirs raises yours. Under pressure, monsters come faster and more of them run at once; a red glow at the top of the field shows it. Long words, bosses, words typed without a mistake and streaks of 10 or more push harder. Pressure fades slowly by itself.
 - **Full pressure** sends an extra monster, tinted red and marked with the rival's name, at the wall of the player under pressure.
-- **Your rival's field** is in the top corner: their monsters, their wall (green bar) and their pressure (orange bar). The HUD shows your own pressure 🔥 and how many monsters you defeated ☠.
+- **Your rival's wall** runs across the top of the field, drawn in their castle's style. Your monsters step out of it in a puff of smoke, and it cracks as your rival's castle takes hits. The plaque on it shows their name, how many monsters they defeated ☠, their wall (green bar) and their pressure (orange bar). The HUD shows your own pressure 🔥 and your kills ☠.
 - The match has no waves and no market: the level climbs every 40 seconds, with a boss every fourth level. **The last wall standing wins.** Fire arrows (**Enter**) and the freeze (**Tab**) work as usual.
 - **Esc** or ⏸ does not pause a match (your rival keeps playing): it opens a menu where you can leave, which counts as a defeat.
 - After a match, **Rematch** starts a new one when both players press it.

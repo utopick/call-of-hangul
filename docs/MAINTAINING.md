@@ -12,7 +12,7 @@ The whole game is `index.html`: HTML, CSS, JavaScript and data, no build, no dep
 | `script#keys` | keycap atlas: `{img, w, h, keys: {lang: {code: {"light-up": [x, y, w, h], …}}}}` |
 | last `<script>` | the game |
 
-The game script, in order: Hangul composition, the Japanese romaji and Latin typing engines, the matcher (units with alternative spellings, lazy completion), keyboard maps, word bank and custom words, profiles (IndexedDB), castle themes, monster drawings (used only if a sheet is missing), the sprite renderer, then versus (connection, pressure, the rival's corner view and its screens), then game logic, screens, keyboard, audio and voice.
+The game script, in order: Hangul composition, the Japanese romaji and Latin typing engines, the matcher (units with alternative spellings, lazy completion), keyboard maps, word bank and custom words, profiles (IndexedDB), castle themes, monster drawings (used only if a sheet is missing), the sprite renderer, then versus (connection, pressure, the rival's wall along the top, spawn puffs and its screens), then game logic, screens, keyboard, audio and voice.
 
 Test hook: `window.COH` (game state, typing engine, `newRun`, `startWave`, …).
 
@@ -26,7 +26,7 @@ The game side is the block that starts with `/* ===== Versus` in the game script
 
 | `k` | Sent | Fields |
 |---|---|---|
-| `s` | every 0.35 s | `w` wall %, `p` pressure, `n` kills, `c` combo, `m` keys/min, `f` up to 16 monsters as `[x‰, y‰ toward the wall, type, sent]` |
+| `s` | every 0.35 s | `w` wall %, `p` pressure, `n` kills, `c` combo, `m` keys/min, `f` up to 16 monsters as `[x‰, y‰ toward the wall, type, sent]` (not drawn at the moment: kept for a future view of the rival's field) |
 | `hit` | a monster defeated | `a` pressure to add (5 to 45) |
 | `over` | our wall fell | |
 | `bye` | we left the match | |
