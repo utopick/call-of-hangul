@@ -329,7 +329,7 @@ function render() {
   }
   const ml = $("mons"); ml.innerHTML = "";
   for (const [r, label] of Object.entries(ROLES)) {
-    const h = document.createElement("h2"); h.innerHTML = `<span>${label}</span>`;
+    const h = document.createElement("h2"), hs = document.createElement("span"); hs.textContent = label; h.append(hs);
     const add = document.createElement("button"); add.textContent = "+ New"; add.title = "A new " + label.toLowerCase() + " for this castle";
     add.onclick = () => newMonster(r); h.append(add); ml.append(h);
     for (const m of data.monsters.filter((x) => x.castle === castle && x.role === r)) {
@@ -387,7 +387,7 @@ function drawStrip() {
     const sm = document.createElement("small"); sm.textContent = `${i + 1} · ${f[0].split("/").pop()} ${f[1]},${f[2]}`;
     d.append(c, btns, sm); s.append(d);
   });
-  if (!an.frames.length) s.innerHTML = `<p class="hint">No ${ANIMS[curAnim]} frames yet: click cells in the sheet above.${curAnim === "run" ? "" : " Without frames, this animation is left out."}</p>`;
+  if (!an.frames.length) { const p = document.createElement("p"); p.className = "hint"; p.textContent = `No ${ANIMS[curAnim]} frames yet: click cells in the sheet above.${curAnim === "run" ? "" : " Without frames, this animation is left out."}`; s.replaceChildren(p); }
 }
 function mv(i, d) { const fr = A().frames, j = i + d; if (j < 0 || j >= fr.length) return; push(); [fr[i], fr[j]] = [fr[j], fr[i]]; render(); }
 function drawSheet() {

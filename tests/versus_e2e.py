@@ -223,7 +223,8 @@ def main():
     web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=REPO))
     threading.Thread(target=web.serve_forever, daemon=True).start()
     port = free_port()
-    env = dict(os.environ, PORT=str(port), DB_FILE=os.path.join(tmp, "versus.db"), NODE_NO_WARNINGS="1")
+    # both browsers share one address and the first match is quick, so the server's anti-farming rules are relaxed here
+    env = dict(os.environ, PORT=str(port), DB_FILE=os.path.join(tmp, "versus.db"), NODE_NO_WARNINGS="1", MIN_ROUND_MS="0", SAME_ADDRESS_COUNTS="1")
     srv = subprocess.Popen(["node", os.path.join(KIT, "server", "server.js")], env=env, stdout=subprocess.DEVNULL)
     try:
         time.sleep(0.8)
