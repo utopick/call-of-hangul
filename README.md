@@ -15,7 +15,7 @@ A typing game for learning languages. Monsters charge your castle, each carrying
 - **Four languages, twelve pairs.** 266 everyday words in 10 topics, 40 short sentences and 20 phrases, each in Korean, Japanese, Spanish and English. Add your own words for any pair.
 - **Real typing, no IME needed.** Korean is typed jamo by jamo on the 두벌식 layout (the game composes the hangul), Japanese in romaji with the usual IME rules, Spanish with its accents and ñ.
 - **Four castles**, picked by the language you read: a Joseon fortress against goblins and the nine-tailed fox, a Spanish castillo against trasgos and the Cuélebre, an English coastal fortress against pirates, a Japanese castle against barbarians. Each has its own monsters, archers, ground, music scale and market.
-- **Three modes.** **Play**: waves, a market between them and a boss every five waves. **Practice**: one word at a time in big letters, and nothing ever reaches the wall. **Versus**: two players on two devices, joined by a 4-letter code; every monster you defeat raises your rival's pressure.
+- **Three modes.** **Play**: waves, a market between them and a boss every five waves. **Practice**: one word at a time in big letters, and nothing ever reaches the wall. **Versus**: two players on two devices, joined by a 4-letter code, at random or among friends; every monster you defeat raises your rival's pressure.
 - **A keyboard that teaches.** The screen keyboard uses the real layout of the language you type (KR 두벌식, ES ISO, JP JIS, US). The next key glows, and two translucent hover hands show which finger should press it.
 - **Players and stats.** Each player keeps their own progress: keys per minute, longest streak, accuracy, words mastered, best waves per castle, a rank that grows with experience, and a session history.
 - **Learns with you.** Words that get through come back more often. Each word you defeat is spoken by your device's offline voice.
@@ -37,7 +37,7 @@ Everything else, from Japanese romaji rules to how the stats are counted, is in 
 
 ## No ads, no tracking
 
-No ads, no cookies, no accounts. The game makes no network requests, except in **Versus**, which talks to the server you enter there (only your name, picture, languages and the match itself). Players and their stats are saved in your browser (IndexedDB) and never leave your device. Speech uses your device's offline voices only.
+No ads, no cookies, no accounts. The game makes no network requests, except in **Versus**, which talks to the matchmaking server you enter in Settings. Through it, other players see only a three-word name you pick (such as Otter_Kettle_Daisy), your languages and the match itself; there is no chat, so nobody can write to anybody. Players and their stats are saved in your browser (IndexedDB) and never leave your device. Speech uses your device's offline voices only.
 
 ## Run it yourself
 
@@ -52,7 +52,7 @@ Both tools need Python 3 and Pillow. More in [docs/MAINTAINING.md](docs/MAINTAIN
 
 **Monster editor:** `editor.html` (desktop Chrome or Edge, serve the folder and open it) adds or replaces monsters for any castle and role, with their animations (run, idle, hit, die) picked frame by frame from any sprite sheet, including your own. The monsters are listed in `art-src/monsters.json`.
 
-**Versus server:** `server/` is the small Node program that pairs players and relays matches. It runs in Docker (`docker compose up -d --build`); see [server/README.md](server/README.md).
+**Versus server:** matchmaking, the match relay, friends, blocks and the scoreboard come from versus-kit (a separate repository by utopick, shared with its other games). Its browser module is copied into `vendor/versus-kit.js` by versus-kit's `tools/sync.sh` (don't edit it here); the server and how to run it are described in that repository.
 
 ## Licence
 

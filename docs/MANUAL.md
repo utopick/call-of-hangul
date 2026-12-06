@@ -62,10 +62,26 @@ Two players, two devices, two castles. Each of you defends your own castle in yo
 - **Full pressure** sends an extra monster, tinted red and marked with the rival's name, at the wall of the player under pressure.
 - **Your rival's wall** runs across the top of the field, drawn in their castle's style. Monsters march out of its gates, and it cracks as your rival's castle takes hits. The plaque on it shows their name, how many monsters they defeated ☠, their wall (green bar) and their pressure (orange bar). The HUD shows your own pressure 🔥 and your kills ☠.
 - The match has no waves and no market: the level climbs every 40 seconds, with a boss every fourth level. **The last wall standing wins.** Fire arrows (**Enter**) and the freeze (**Tab**) work as usual.
-- **Esc** or ⏸ does not pause a match (your rival keeps playing): it opens a menu where you can leave, which counts as a defeat.
+- **Esc** or ⏸ does not pause a match (your rival keeps playing): it opens a menu where you can leave, which counts as a defeat, or block your rival.
 - After a match, **Rematch** starts a new one when both players press it.
 
-**Starting a match.** Both players need the same **server** address (a small program that pairs you, see [server/README.md](../server/README.md)). In **⚔ VERSUS**, one player presses **Create a match** and gets a 4-letter code; the other types the code and presses **Join**. The code works once, for 10 minutes. When it can, the game links the two devices directly; otherwise the server passes the moves along. Only your name, picture, languages and the match itself go through it.
+**The matchmaking server.** Versus needs a server that pairs players and passes the match along; its address goes in **Settings ▸ Matchmaking server** (for example `wss://versus.example.com`). Everything goes through that server, never straight from one device to the other, so no player learns another's internet address. The server is versus-kit (a separate repository by utopick, shared with its other games).
+
+**Your versus name.** The first time you open Versus you pick a public name made of three words, an animal, a thing and something from nature, such as `Otter_Kettle_Daisy`. The ✏️ next to it changes it later. Each name is used once per server, so if someone has yours, change a word or press **Roll again**. Other players only ever see this name: they never see your player name, your picture, or anything you type. There is no chat at all, so nobody can write to anybody. Each player on a device gets their own versus name.
+
+**Three ways to play.**
+
+- **Create a match** gives you a 4-letter code to share with someone you know; they type it and press **Join**. The code works once, for 10 minutes.
+- **🎲 Random** pairs you with whoever is waiting and reads and types the same two languages as you.
+- **👥 Friends** lists your friends, marks who is online, and lets you play them: **Play** next to a friend invites them and waits (they see a **Play** button with your name when they open Versus), and **Play any friend** waits for whichever friend is also waiting.
+
+**Friends.** After a match by code, both players can press **➕ Add friend**. When you both press it, you become friends, and each game tells the other your player name once, so from then on you see each other's real name. That name stays on your device; the server never keeps it. **✕** in the friends list removes a friend on both sides. Random matches always show the three-word name.
+
+**Blocking.** **🚫 Block** is in the match menu (Esc), on the screen after a match, and next to your recent rivals in **Friends**. After it, the server never pairs the two of you again, by code, at random or as friends, and a friendship ends. The other player is not told. **Unblock** in the Blocked list undoes it.
+
+**When a rival leaves.** If your rival leaves or loses their connection mid-match, a stand-in takes over their castle and plays on at the pace they had, so you can still finish the match.
+
+**The scoreboard.** **🏆 Scoreboard** lists wins, losses and matches played for every versus name on the server, with your own place. A match counts when both games agree on who won. A match against a stand-in counts only if you win and your rival left after the first 20 seconds; the one who left gets the loss.
 
 ## Typing each language
 

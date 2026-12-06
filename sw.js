@@ -1,7 +1,7 @@
 // One worker per path. Keeps the app shell available offline (same pattern as the other Pocket apps).
 const SCOPE = self.registration.scope;
-const CACHE = "pocket-pwa-" + new URL(SCOPE).pathname.replace(/\W/g, "-") + "v1";
-const ASSETS = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-512-maskable.png"];
+const CACHE = "pocket-pwa-" + new URL(SCOPE).pathname.replace(/\W/g, "-") + "v2";
+const ASSETS = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-512-maskable.png", "vendor/versus-kit.js"];
 const PATHS = new Set(ASSETS.map((name) => new URL(name, SCOPE).pathname));
 
 self.addEventListener("install", (event) => {

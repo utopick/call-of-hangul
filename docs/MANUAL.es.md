@@ -62,10 +62,26 @@ Dos jugadores, dos dispositivos, dos castillos. Cada uno defiende el suyo en sus
 - **Con la presión al máximo** llega un monstruo extra, teñido de rojo y con el nombre del rival, a la muralla del que está bajo presión.
 - **La muralla de tu rival** cruza la parte de arriba del campo, con el estilo de su castillo. Los monstruos salen por sus puertas, y se agrieta cuando el castillo de tu rival recibe golpes. La placa muestra su nombre, cuántos monstruos ha derrotado ☠, su muralla (barra verde) y su presión (barra naranja). La barra superior muestra tu presión 🔥 y tus bajas ☠.
 - El duelo no tiene oleadas ni mercado: el nivel sube cada 40 segundos, con un jefe cada cuatro niveles. **Gana la última muralla en pie.** Las flechas de fuego (**Intro**) y la congelación (**Tab**) funcionan como siempre.
-- **Esc** o ⏸ no pausan el duelo (tu rival sigue jugando): abren un menú desde el que puedes irte, y eso cuenta como derrota.
+- **Esc** o ⏸ no pausan el duelo (tu rival sigue jugando): abren un menú desde el que puedes irte, y eso cuenta como derrota, o bloquear a tu rival.
 - Al terminar, **Rematch** empieza otro duelo cuando lo pulsan los dos.
 
-**Empezar un duelo.** Los dos necesitáis la misma dirección de **servidor** (un pequeño programa que os empareja, mira [server/README.md](../server/README.md)). En **⚔ VERSUS**, uno pulsa **Create a match** y recibe un código de 4 letras; el otro lo escribe y pulsa **Join**. El código vale una vez, durante 10 minutos. Cuando puede, el juego une los dos dispositivos directamente; si no, el servidor pasa las jugadas. Por él solo pasan tu nombre, tu imagen, tus idiomas y el propio duelo.
+**El servidor de emparejamiento.** El duelo necesita un servidor que empareja a los jugadores y pasa las jugadas; su dirección va en **Settings ▸ Matchmaking server** (por ejemplo `wss://versus.example.com`). Todo pasa por ese servidor, nunca directamente de un dispositivo a otro, así que ningún jugador conoce la dirección de internet de otro. El servidor es versus-kit (un repositorio aparte de utopick, compartido con sus otros juegos).
+
+**Tu nombre de duelo.** La primera vez que abres el duelo eliges un nombre público de tres palabras, un animal, una cosa y algo de la naturaleza, como `Otter_Kettle_Daisy`. El ✏️ de al lado lo cambia más tarde. Cada nombre se usa una sola vez por servidor, así que si alguien ya tiene el tuyo, cambia una palabra o pulsa **Roll again**. Los demás jugadores solo ven ese nombre: nunca tu nombre de jugador, tu imagen ni nada que escribas. No hay chat de ningún tipo, así que nadie puede escribir a nadie. Cada jugador de un dispositivo tiene su propio nombre de duelo.
+
+**Tres formas de jugar.**
+
+- **Create a match** te da un código de 4 letras para alguien que conoces; lo escribe y pulsa **Join**. El código vale una vez, durante 10 minutos.
+- **🎲 Random** te empareja con quien esté esperando y lea y escriba los mismos dos idiomas que tú.
+- **👥 Friends** muestra tus amigos, marca quién está conectado y te deja jugar con ellos: **Play** junto a un amigo le invita y espera (verá un botón **Play** con tu nombre al abrir el duelo), y **Play any friend** espera al primer amigo que también esté esperando.
+
+**Amigos.** Después de un duelo por código, los dos jugadores pueden pulsar **➕ Add friend**. Cuando lo pulsáis los dos, sois amigos, y cada juego le dice al otro tu nombre de jugador una vez, así que desde entonces veis el nombre real del otro. Ese nombre se queda en tu dispositivo; el servidor nunca lo guarda. **✕** en la lista de amigos quita a un amigo para los dos. Los duelos al azar siempre muestran el nombre de tres palabras.
+
+**Bloquear.** **🚫 Block** está en el menú del duelo (Esc), en la pantalla final y junto a tus rivales recientes en **Friends**. Después, el servidor nunca más os empareja, ni por código, ni al azar, ni como amigos, y si erais amigos dejáis de serlo. Al otro jugador no se le avisa. **Unblock** en la lista de bloqueados lo deshace.
+
+**Cuando un rival se va.** Si tu rival se va o pierde la conexión a mitad del duelo, un sustituto toma su castillo y sigue al ritmo que llevaba, así que puedes terminar el duelo.
+
+**La clasificación.** **🏆 Scoreboard** muestra victorias, derrotas y duelos jugados de cada nombre de duelo del servidor, con tu puesto. Un duelo cuenta cuando los dos juegos coinciden en quién ganó. Un duelo contra un sustituto solo cuenta si ganas y tu rival se fue pasados los primeros 20 segundos; quien se fue se lleva la derrota.
 
 ## Cómo se escribe cada idioma
 

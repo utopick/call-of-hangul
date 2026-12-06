@@ -1,6 +1,6 @@
 # Maintaining Call of Hangul
 
-The whole game is `index.html`: HTML, CSS, JavaScript and data, no build, no dependencies, and no network requests except the versus server the player enters. `manifest.webmanifest`, `sw.js` (offline cache, network first) and `icons/` make it a PWA. GitHub Pages serves it from `main`, root.
+The whole game is `index.html`: HTML, CSS, JavaScript and data, no build, no dependencies, and no network requests except the matchmaking server the player enters in Settings. `vendor/versus-kit.js` is the one outside file: the versus-kit browser module, copied in by that repository's `tools/sync.sh` (don't edit it here; it is listed in `sw.js` so it works offline). `manifest.webmanifest`, `sw.js` (offline cache, network first) and `icons/` make it a PWA. GitHub Pages serves it from `main`, root.
 
 ## Inside index.html
 
@@ -20,21 +20,21 @@ Test hook: `window.COH` (game state, typing engine, `newRun`, `startWave`, …).
 
 ## Storage
 
-IndexedDB database `call-of-hangul`, store `profiles`, one record per player: settings (`s`), word stats (`st`, keyed `wordId@lang`), custom words (`custom`, keyed by language pair such as `ko=en`), KPIs (`k`) and the last 100 sessions (`hist`). `localStorage`: `coh.vs.server` (the last versus server address), `coh.current` (current player), and `coh.profiles` as a fallback where IndexedDB is unavailable. Loaded records are checked field by field (`vetProfile`); older single-player saves (`coh.v1`, `taja.v1`) become the first player.
+IndexedDB database `call-of-hangul`, store `profiles`, one record per player: settings (`s`), word stats (`st`, keyed `wordId@lang`), custom words (`custom`, keyed by language pair such as `ko=en`), KPIs (`k`) and the last 100 sessions (`hist`). `localStorage`: `coh.vs.server` (the matchmaking server), `versuskit:coh:<player id>:<server>` (that player's online identity: a random id and secret, friends' real names and recent rivals, kept by versus-kit), `coh.current` (current player), and `coh.profiles` as a fallback where IndexedDB is unavailable. Loaded records are checked field by field (`vetProfile`); older single-player saves (`coh.v1`, `taja.v1`) become the first player.
 
 ## Versus
 
-The game side is the block that starts with `/* ===== Versus` in the game script: `VS` is the connection, `G.vs` the running match. The server is `server/` (see its README); it pairs two players with a code and passes WebRTC handshakes (`sig`), and relays game messages (`r`) when the direct data channel doesn't open. Game messages, the same on either path, are small JSON objects with a `k`:
+The game side is the block that starts with `/* ===== Versus` in the game script: `VS` is the connection and its screens, `G.vs` the running match. Matchmaking, the relay, names, friends, blocks and scores are versus-kit: `VS.kit` is a `VersusKit.create(...)` and every server event arrives in `vsEvent`. Its protocol and its safety rules are in that repository's `docs/PROTOCOL.md` and `docs/SAFETY.md`, and what Call of Hangul may send is its schema file `server/games/coh.js` there: the card (`pair`, `th`, `diff`) and the match messages below. Any other field or message is dropped by the server, so a new message needs a schema change there first.
 
 | `k` | Sent | Fields |
 |---|---|---|
-| `s` | every 0.35 s | `w` wall %, `p` pressure, `n` kills, `c` combo, `m` keys/min, `f` up to 16 monsters as `[x‰, y‰ toward the wall, type, sent]` (not drawn at the moment: kept for a future view of the rival's field) |
+| `s` | every 0.35 s | `w` wall %, `p` pressure, `n` kills, `c` combo, `m` keys/min |
 | `hit` | a monster defeated | `a` pressure to add (5 to 45) |
 | `over` | our wall fell | |
-| `bye` | we left the match | |
-| `again` | rematch pressed | |
 
-Everything received is checked (`vetCard`, `vetIce`, `vsGame`): it comes from another device. Balance lives in `vsTick` (pressure fades 1.4 a second, level up every 40 s), `vsKill` (how much a kill pushes), `vsPressure` (full at 100, then back to 65 with an extra monster) and the two `G.vs` terms in `update` (spawn interval and how many monsters at once). Test: `tests/versus_e2e.py` plays a whole match between two browsers.
+Rematch, leaving, results, Add friend and Block are versus-kit calls (`again`, `leave`, `result`, `addFriend`, `block`), not match messages. When the rival leaves mid-match, `vsBotStart` starts a stand-in from their last `s` message (kills per second, wall, pressure) and `vsBotTick` plays it: it sends us pressure at that pace, and its wall gives way faster under our pressure. Random matches pair the same language pair (`S.from>S.to`) and show only the public name; code and friend matches show a friend's real name when this device has it.
+
+Balance lives in `vsTick` (pressure fades 1.4 a second, level up every 40 s), `vsKill` (how much a kill pushes), `vsPressure` (full at 100, then back to 65 with an extra monster) and the two `G.vs` terms in `update` (spawn interval and how many monsters at once). Test: `tests/versus_e2e.py` starts the versus-kit server from `../versus-kit` with a throwaway database and plays code, friend and random matches between two browsers, with a rival leaving before and after 20 seconds and a block.
 
 ## Art
 
