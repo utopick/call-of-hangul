@@ -37,7 +37,7 @@ Funciona en móviles, tabletas y ordenadores. En el móvil se escribe con el tec
 
 Los monstruos salen por las puertas del castillo enemigo, arriba del campo, y corren hacia tu muralla, cada uno con un estandarte con una palabra. El castillo enemigo es el del idioma que escribes (el tuyo, abajo, es el del idioma que lees); en un duelo es el de tu rival. La línea pequeña es el significado; la grande, lo que escribes.
 
-- **Elige objetivo escribiendo.** La primera tecla fija al monstruo más cercano cuya palabra empieza por ella. Unos corchetes dorados marcan el objetivo y tus arqueros apuntan a él.
+- **Elige objetivo escribiendo.** La primera tecla fija al monstruo más cercano cuya palabra empieza por ella. Unos corchetes dorados marcan el objetivo y tus arqueros apuntan a él. Su palabra aparece además en grande en un estandarte arriba del campo, así sigues lo que escribes sin buscar al monstruo.
 - **Cada tecla correcta** dispara una flecha. **Una tecla equivocada** rompe la racha y hace parpadear en rojo al objetivo. **Retroceso** o **Esc** lo sueltan.
 - **Al terminar la palabra** cae el monstruo (algunos llevan dos palabras, el jefe varias). Oyes la palabra y ganas monedas: más por palabras largas y rachas largas.
 - **Si un monstruo llega a la muralla**, esta pierde fuerza y esa palabra volverá más a menudo. Si la muralla cae, se acaba la partida.

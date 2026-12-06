@@ -1511,7 +1511,7 @@ function render() {
     if (G.practice) { const e = G.enemies.find((x) => !x.dying) || G.enemies[0]; if (e) drawBig(e); }
     else {
       for (const e of list) if (e !== L && !e.dying) { ctx.globalAlpha = labelA(e); drawLabel(e); }
-      ctx.globalAlpha = 1; if (L) drawLabel(L);
+      ctx.globalAlpha = 1; if (L) { drawLabel(L); drawFocus(L); }
     }
     ctx.textAlign = "center";
     for (const f of G.floats) {
@@ -2974,6 +2974,40 @@ function labelParts(e) {
   for (const u of unitStates(e)) { if (u.s === "d") d += u.d; else if (u.s === "c") c += u.d; else r += u.d; }
   return [d, c, r];
 }
+/** The cloth of a war banner: rod, jagged waving bottom, border and the monster's colour strip. */
+function bannerCloth(x, y, w, h, wave, locked, boss, col) {
+  ctx.strokeStyle = "#6b4423"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 3, y - 2); ctx.lineTo(x + w + 3, y - 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y);
+  for (let i = 6; i >= 0; i--) ctx.lineTo(x + (w * i) / 6, y + h - (i % 2 ? 7 : 0) + wave * Math.sin(i + G.t * 3) * 0.6);
+  ctx.closePath();
+  ctx.fillStyle = locked ? "rgba(46,32,10,.95)" : "rgba(20,15,32,.9)"; ctx.fill();
+  ctx.strokeStyle = locked ? "#f2c14e" : boss ? "#e8752a" : "rgba(243,233,210,.25)"; ctx.lineWidth = locked || boss ? 2 : 1; ctx.stroke();
+  ctx.fillStyle = col; ctx.fillRect(x + 1, y + 1, w - 2, 3);
+}
+/** The word you are typing, big, under the enemy wall, so you can follow it without looking for its monster. */
+function drawFocus(e) {
+  const [d, c, r] = labelParts(e), maxW = W - 16;
+  let fs = clamp(H * 0.055, 26, 52);
+  ctx.font = `800 ${fs}px ${FONT}`;
+  let wm = ctx.measureText(d + c + r).width;
+  if (wm + 28 > maxW) { fs = Math.max(14, (fs * (maxW - 28)) / wm); ctx.font = `800 ${fs}px ${FONT}`; wm = ctx.measureText(d + c + r).width; }
+  const wd = ctx.measureText(d).width, wc = ctx.measureText(c).width;
+  let gs = clamp(fs * 0.38, 12, 18);
+  ctx.font = `600 ${gs}px ${FONT}`;
+  const gw0 = ctx.measureText(e.gloss).width;
+  if (gw0 + 28 > maxW) gs = Math.max(10, (gs * (maxW - 28)) / gw0);
+  ctx.font = `600 ${gs}px ${FONT}`;
+  const wg = ctx.measureText(e.gloss).width;
+  const w = Math.min(maxW, Math.max(wm, wg) + 28), h = fs + gs + 24, x = (W - w) / 2, y = vsTopH() + 8;
+  bannerCloth(x, y, w, h, 1.5, true, e.type === "boss", e.col);
+  ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
+  ctx.fillStyle = "#b8afd0"; ctx.fillText(e.gloss, x + (w - wg) / 2, y + gs + 8);
+  let tx = x + (w - wm) / 2; const ty = y + gs + fs + 10;
+  ctx.font = `800 ${fs}px ${FONT}`;
+  ctx.fillStyle = "#f2c14e"; ctx.fillText(d, tx, ty); tx += wd;
+  if (c) { ctx.fillStyle = "#fff"; ctx.fillText(c, tx, ty); ctx.fillStyle = "#f2c14e"; ctx.fillRect(tx, ty + fs * 0.12, wc, Math.max(2, fs * 0.05)); tx += wc; }
+  ctx.fillStyle = "#fff"; ctx.fillText(r, tx, ty);
+}
 function drawLabel(e) {
   const boss = e.type === "boss", locked = G.locked === e;
   let fs = boss ? 22 : e.tgt.len > 14 ? 16 : 19;
@@ -2996,13 +3030,7 @@ function drawLabel(e) {
     ctx.strokeStyle = "#6b4423"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(px, y - 7); ctx.stroke();
     ctx.fillStyle = "#e0b54a"; circle(px, y - 8, 3);
   }
-  ctx.strokeStyle = "#6b4423"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 3, y - 2); ctx.lineTo(x + w + 3, y - 2); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y);
-  for (let i = 6; i >= 0; i--) ctx.lineTo(x + (w * i) / 6, y + h - (i % 2 ? 7 : 0) + wave * Math.sin(i + G.t * 3) * 0.6);
-  ctx.closePath();
-  ctx.fillStyle = locked ? "rgba(46,32,10,.95)" : "rgba(20,15,32,.9)"; ctx.fill();
-  ctx.strokeStyle = locked ? "#f2c14e" : boss ? "#e8752a" : "rgba(243,233,210,.25)"; ctx.lineWidth = locked || boss ? 2 : 1; ctx.stroke();
-  ctx.fillStyle = e.col; ctx.fillRect(x + 1, y + 1, w - 2, 3);
+  bannerCloth(x, y, w, h, wave, locked, boss, e.col);
   ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
   ctx.fillStyle = "#b8afd0"; ctx.font = `600 ${gs * glScale}px ${FONT}`;
   ctx.fillText(gl, x + (w - wg) / 2, y + gs + 7);

@@ -37,7 +37,7 @@ The game works on phones, tablets and computers. On a phone you type on the scre
 
 Monsters march out of the gates of the enemy castle across the top of the field and run toward your wall, each holding a war banner with a word. The enemy castle is the one of the language you type (your own castle, at the bottom, is the one of the language you read); in versus it is your rival's. The small line on the banner is the meaning; the big line is what you type.
 
-- **Pick a target by typing.** Your first key locks onto the closest monster whose word starts with that key. Gold corner brackets mark the target, and your archers aim at it.
+- **Pick a target by typing.** Your first key locks onto the closest monster whose word starts with that key. Gold corner brackets mark the target, and your archers aim at it. Its word also appears big on a banner at the top of the field, so you can follow what you type without hunting for the monster.
 - **Every correct key** fires an arrow. **A wrong key** breaks your streak and makes the target flash red. **Backspace** or **Esc** lets go of the target.
 - **Finishing a word** defeats the monster (some carry two words, the boss several). You hear the word spoken, and you earn coins: more for long words and long streaks.
 - **If a monster reaches the wall**, the wall loses strength and that word is marked to come back more often. When the wall falls, the run ends.
