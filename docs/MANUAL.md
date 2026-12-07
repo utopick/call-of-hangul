@@ -81,7 +81,9 @@ Two players, two devices, two castles. Each of you defends your own castle in yo
 
 **When a rival leaves.** If your rival leaves or loses their connection mid-match, a stand-in takes over their castle and plays on at the pace they had, so you can still finish the match.
 
-**The scoreboard.** **🏆 Scoreboard** lists wins, losses and matches played for every versus name on the server, with your own place. A match counts when both games agree on who won. A match against a stand-in counts only if you win and your rival left after the first 20 seconds; the one who left gets the loss.
+**The scoreboard.** **🏆 Scoreboard** lists wins, losses and matches played for every versus name on the server, with your own place. A match counts when both games agree on who won. A match against a stand-in counts only if you win and your rival left after the first 20 seconds; the one who left gets the loss. Two players on the same internet connection, such as siblings or classmates, count like anyone else.
+
+**Moving to another device.** Your versus player belongs to the player profile and the browser you made it in, but you can take it to a new phone or tablet. On the old device, open Versus and press **📲 Move to another device**: it shows an 8-character code. On the new device, open Versus and press **📥 I have a transfer code** (it is also on the name screen the first time), type the code and press **Move here**. The new device then plays under the same versus name, with your friends, blocks and scores, and it also gets your friends' real names straight from the old device. The old device lets go of that versus player at once and shows that it moved; next time it opens Versus it starts a new versus name. The code works once, for 10 minutes, and only while the old device keeps showing it, so keep that screen open until the move is done. Show the code to nobody else, because whoever types it first gets your versus player. Your recent rivals stay on the old device.
 
 ## Typing each language
 

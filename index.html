@@ -237,6 +237,7 @@ table.hist th{color:var(--dim);font-weight:600;font-size:11px}
 .vst{width:100%;border-collapse:collapse;font-size:14px}.vst td,.vst th{padding:4px 6px;text-align:center;border-bottom:1px solid var(--ink3)}.vst td:first-child{text-align:left;color:var(--dim)}
 .vst th{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #vsst.bad,.note.bad{color:#ff8a76}
+.vsbig.long{font-size:44px;letter-spacing:4px}
 .vsname{font-size:22px;letter-spacing:0;overflow-wrap:anywhere;text-shadow:0 2px 0 #6b3e12}
 .vspick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 select{width:100%;background:var(--ink2);color:var(--paper);border:2px solid var(--ink3);border-radius:12px;padding:8px 4px;font-family:var(--font);font-size:15px;min-height:48px}
@@ -1584,19 +1585,27 @@ const VS_ERR = { nocode: "No match with that code", expired: "The code expired: 
   full: "The server is full: try again later", busy: "Already in a match", taken: "Someone already has that name: change a word or roll again",
   noserver: "Set the matchmaking server in Settings first", insecure: "This page is https, so the server needs a wss:// address",
   address: "That server address doesn't work", update: "This server needs a newer version of the game", game: "That server doesn't host Call of Hangul",
-  elsewhere: "Versus was opened on another screen with this player", nofriend: "You are not friends any more", secret: "The server refused this device's versus identity" };
-const VS_FATAL = ["noserver", "insecure", "address", "update", "game", "elsewhere", "secret"];
+  elsewhere: "Versus was opened on another screen with this player", nofriend: "You are not friends any more",
+  secret: "This versus player was moved to another device, so this device let it go. Try again to make a new versus name here.",
+  moved: "This versus player moved to another device, with its name, friends and scores. Try again to make a new versus name here.",
+  idtaken: "Couldn't make a new versus player: try again" };
+const VS_FATAL = ["noserver", "insecure", "address", "update", "game", "elsewhere", "secret", "idtaken"];
 /** Everything versus-kit tells us. */
 function vsEvent(t, d) {
   switch (t) {
     case "me":
       VS.phase = VS.phase === "connecting" ? "menu" : VS.phase; VS.fatal = "";
+      if (VS.view === "take") { // a wrong transfer code brings this device's own player back: stay on the code screen
+        if (!VS.took) return;
+        VS.took = false; toast(`📥 This device now plays as ${d.name}`);
+        return showVersus();
+      }
       if (!d.name) return showVsName();
       if (["connecting", "name", "menu"].includes(VS.view)) return showVersus();
       return;
     case "err": {
       const msg = VS_ERR[d.e] || "The server said no";
-      if (d.e === "taken") return vsStatus(msg, true);
+      if (d.e === "taken" || (VS.view === "take" && ["nocode", "slow"].includes(d.e))) return vsStatus(d.e === "nocode" && VS.view === "take" ? "That transfer code doesn't work: check it, or make a new one on the other device" : msg, true);
       if (VS_FATAL.includes(d.e)) { vsClose(); VS.fatal = msg; }
       if (VS.phase === "wait") VS.phase = "menu";
       return G.state === "play" ? toast(msg) : showVersus(msg);
@@ -1607,6 +1616,11 @@ function vsEvent(t, d) {
       if (VS.view && G.state !== "play") { VS.fatal = "Can't reach the server. Check the address in Settings, and that it's running."; showVersus(VS.fatal); }
       return;
     case "code": VS.code = d.code; VS.phase = "wait"; return showVsWait("code");
+    case "xcode": VS.code = d.code; return showVsMove();
+    case "moved":
+      if (d.here) { VS.took = true; return; } // "me" follows
+      vsClose(); VS.fatal = VS_ERR.moved;
+      return G.state === "play" ? toast(VS.fatal) : showVersus(VS.fatal);
     case "wait": VS.phase = "wait"; return;
     case "start":
       Object.assign(VS, { phase: "live", mode: d.mode, rival: vsRival(d.rival, d.mode), rec: null, bot: null, fask: false, invite: null, friend: !!d.rival.real });
@@ -1790,6 +1804,9 @@ function showVersus(msg) {
       <button class="btn big vs" data-act="vsrandom" title="Play someone at random who reads and types the same languages as you">🎲 Random</button>
       <button class="btn big vs" data-act="vsfriends" title="Your friends, recent rivals and blocked players">👥 Friends</button></div>
     <button class="btn" data-act="vstop" title="Wins and losses of every player on this server">🏆 Scoreboard</button>
+    <div class="grid2">
+      <button class="btn" data-act="vsmove" title="Move this versus player, with its name, friends and scores, to another device">📲 Move to another device</button>
+      <button class="btn" data-act="vstake" title="Bring your versus player here from another device with its transfer code">📥 I have a transfer code</button></div>
     <p class="note" id="vsst"></p>
     <button class="btn" data-act="menu" title="Back to the title screen">Back</button>
   </div>`);
@@ -1817,6 +1834,7 @@ function showVsName() {
     <button class="btn" data-act="vsroll" title="Three new random words">🎲 Roll again</button>
     <p class="note" id="vsst"></p>
     <button class="btn big go" data-act="vssavename" data-primary title="Keep this name">✔ Use this name</button>
+    ${k.name ? "" : `<button class="btn" data-act="vstake" title="Already have a versus player on another device? Bring it here with its transfer code">📥 I have a transfer code</button>`}
     <button class="btn" data-act="${k.name ? "versus" : "menu"}" title="Back">Back</button>
   </div>`);
   for (let i = 0; i < 3; i++) $("#vsw" + i).addEventListener("change", (e) => { VS.pick[i] = e.target.value; $("#vsprev").textContent = VS.pick.join("_"); });
@@ -1833,6 +1851,36 @@ function showVsWait(kind) {
     <p class="note" id="vsst">Waiting…</p>
     <button class="btn" data-act="versus" title="Stop waiting">Cancel</button>
   </div>`);
+}
+/** "Move to another device": the transfer code, valid while this screen stays open. */
+function showVsMove() {
+  VS.view = "move"; VS.phase = "wait";
+  const c = VS.code || "";
+  showOv(`<div class="panel fit vsp-panel"><h2>📲 Move to another device</h2>
+    ${c ? `<div class="vsbig long" title="Your transfer code">${esc(c.slice(0, 4) + "-" + c.slice(4))}</div>
+    <p class="note">On the other device, open Versus, press <b>I have a transfer code</b> and type this code. Your versus name, friends, blocks and scores move there, and this device lets go of them. The code works once, for 10 minutes, while this screen stays open. Show it to nobody else: whoever types it first gets your versus player.</p>`
+    : `<p class="note">Getting a code…</p>`}
+    <p class="note" id="vsst"></p>
+    <button class="btn" data-act="versus" title="Keep this versus player here">Cancel</button></div>`);
+}
+/** "I have a transfer code": becomes the versus player shown on another device. */
+function showVsTake() {
+  VS.view = "take"; VS.took = false;
+  const named = VS.kit && VS.kit.name;
+  showOv(`<div class="panel fit vsp-panel"><h2>📥 I have a transfer code</h2>
+    <p class="note">On your other device, open Versus and press <b>Move to another device</b>. Type the 8-character code it shows.${named ? ` This device then plays as that player instead of <b>${esc(named)}</b>.` : ""}</p>
+    <div class="vsjoin"><input type="text" id="vsxcode" maxlength="9" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" title="The transfer code from your other device" />
+      <button class="btn big go" data-act="vstakego" title="Bring that versus player to this device">Move here</button></div>
+    <p class="note" id="vsst"></p>
+    <button class="btn" data-act="versus" title="Back to Versus">Back</button></div>`);
+  const ci = $("#vsxcode");
+  ci.addEventListener("input", () => { ci.value = ci.value.toUpperCase().replace(/[^A-Z0-9-]/g, ""); });
+  ci.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); vsTake(ci.value); } });
+}
+function vsTake(code) {
+  code = code.replace(/[^A-Z0-9]/gi, "").toUpperCase();
+  if (!/^[A-Z2-9]{8}$/.test(code)) return vsStatus("A transfer code has 8 letters or numbers", true);
+  vsStatus("Moving…"); VS.kit.take(code);
 }
 function showVsFriends() {
   VS.view = "friends";
@@ -2648,7 +2696,8 @@ const HELP = {
       <ul><li>The first time, pick your <b>versus name</b>: three words such as Otter_Kettle_Daisy. Other players only ever see this name, and nobody can send anybody a message, a picture or any text.</li>
       <li><b>Create a match</b> gives a 4-letter code for someone you know; they type it and tap <b>Join</b>. <b>Random</b> plays someone who reads and types the same languages. <b>Friends</b> plays your friends: after a match by code, both press <b>Add friend</b>, and from then on you see each other's real name.</li>
       <li>Every enemy you defeat raises your rival's <b>pressure</b> 🔥: their enemies come faster and more at once, and at full pressure an extra monster, marked red, charges their wall. The last wall standing wins. The <b>Scoreboard</b> counts a match when both games agree on the winner.</li>
-      <li>If your rival leaves mid-match, a stand-in plays on at their pace; your win counts if they left after the first 20 seconds. <b>Block</b> (in the match menu, after a match, or in Friends) means you are never matched with that player again.</li></ul>`],
+      <li>If your rival leaves mid-match, a stand-in plays on at their pace; your win counts if they left after the first 20 seconds. <b>Block</b> (in the match menu, after a match, or in Friends) means you are never matched with that player again.</li>
+      <li>New phone or tablet? <b>Move to another device</b> shows a code for 10 minutes; on the new device, press <b>I have a transfer code</b> and type it. Your versus name, friends, blocks and scores go with it, and the old device lets go.</li></ul>`],
   ],
   es: [
     ["Batalla", `<p>Los monstruos salen por las puertas del castillo enemigo de arriba (el del idioma que escribes) y cargan contra el tuyo, cada uno con una palabra en su estandarte. <b>Escribe la palabra</b> y tus arqueros abaten a ese corredor.</p>
@@ -2668,7 +2717,8 @@ const HELP = {
       <ul><li>La primera vez, elige tu <b>nombre de duelo</b>: tres palabras como Otter_Kettle_Daisy. Los demás jugadores solo ven ese nombre, y nadie puede enviar a nadie mensajes, imágenes ni ningún texto.</li>
       <li><b>Create a match</b> da un código de 4 letras para alguien que conoces; lo escribe y pulsa <b>Join</b>. <b>Random</b> te empareja con alguien que lee y escribe los mismos idiomas. <b>Friends</b> es para jugar con tus amigos: después de un duelo por código, los dos pulsáis <b>Add friend</b>, y desde entonces veis el nombre real del otro.</li>
       <li>Cada enemigo que derrotas sube la <b>presión</b> 🔥 de tu rival: sus enemigos llegan más rápido y en más número, y con la presión al máximo un monstruo extra, marcado en rojo, carga contra su muralla. Gana la última muralla en pie. El <b>Scoreboard</b> cuenta un duelo cuando los dos juegos coinciden en quién ganó.</li>
-      <li>Si tu rival se va a mitad del duelo, un sustituto sigue a su ritmo; tu victoria cuenta si se fue pasados los primeros 20 segundos. <b>Block</b> (en el menú del duelo, al terminar o en Friends) hace que nunca más te emparejen con ese jugador.</li></ul>`],
+      <li>Si tu rival se va a mitad del duelo, un sustituto sigue a su ritmo; tu victoria cuenta si se fue pasados los primeros 20 segundos. <b>Block</b> (en el menú del duelo, al terminar o en Friends) hace que nunca más te emparejen con ese jugador.</li>
+      <li>¿Móvil o tableta nueva? <b>Move to another device</b> muestra un código durante 10 minutos; en el dispositivo nuevo pulsa <b>I have a transfer code</b> y escríbelo. Tu nombre de duelo, tus amigos, bloqueos y puntos se van con él, y el dispositivo antiguo lo suelta.</li></ul>`],
   ],
 };
 let helpPage = 0;
@@ -2773,6 +2823,9 @@ $("#ov").addEventListener("click", (ev) => {
     case "vsfriends": VS.lists = null; return showVsFriends();
     case "vstop": VS.top = null; return showVsTop();
     case "vsname": return showVsName();
+    case "vsmove": VS.code = ""; VS.kit.moveCode(); toast("Getting a transfer code…"); return showVsMove();
+    case "vstake": toast("Type the code from your other device"); return showVsTake();
+    case "vstakego": return vsTake(($("#vsxcode") || {}).value || "");
     case "vsroll": VS.pick = VS.kit.randomName(); return showVsName();
     case "vssavename": return VS.kit.setName(VS.pick);
     case "vsaddf": VS.kit.addFriend(); t.disabled = true; return vsStatus(VS.fask ? "Adding…" : `Waiting for ${VS.rival.name} to press Add friend too`);

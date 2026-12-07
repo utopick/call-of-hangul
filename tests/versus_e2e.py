@@ -1,7 +1,8 @@
 """Versus between two browsers through a local versus-kit server: the server setting, the three-word name picker,
 a code match played to the end, Add friend on both sides with real names, a free-text message dropped by the server,
 a rival who leaves before and after 20 seconds (the stand-in takes over; the win counts only after 20 s), the
-friends list and an invitation, the scoreboard, a random match, and a block that stops pairing.
+friends list and an invitation, the scoreboard, moving a player to a third browser session with a transfer code (same
+name, friends and score there; the old one is told), a random match, and a block that stops pairing.
 
 Needs: Node 22.13 or newer, the versus-kit repository next to this one (or VERSUS_KIT=<folder>, with npm ci done in
 its server/), and Playwright for Python (pip install playwright, then python3 -m playwright install chromium).
@@ -179,6 +180,40 @@ async def run(srv, url):
         assert f"{b_pub} 2 0 2" in board and f"{a_pub} 0 2 2" in board
         await shot(B, "4-scoreboard")
 
+        # ---- A moves to a new device (C, its own browser session): the same public name, friends and score; A is told
+        C = await player(b, "Cy", "en", "ko", errs, url)
+        await C.evaluate(f"localStorage.setItem('coh.vs.server','{srv}')")
+        await C.click("[data-act=versus]")
+        await until(C, "!!document.querySelector('[data-act=vstake]')", "C's name screen with the transfer button")
+        await A.click("[data-act=versus]")
+        await until(A, "!!document.querySelector('[data-act=vsmove]')", "A's menu")
+        await A.click("[data-act=vsmove]")
+        await until(A, "!!document.querySelector('.vsbig.long')", "A's transfer code")
+        xcode = (await A.text_content(".vsbig")).strip(); print("transfer code", xcode)
+        assert len(xcode) == 9 and xcode[4] == "-"
+        await shot(A, "5-move-code")
+        await C.click("[data-act=vstake]")
+        await C.fill("#vsxcode", "ZZZZ-ZZZZ"); await C.click("[data-act=vstakego]")
+        await until(C, "document.querySelector('#vsst').textContent.includes(\"doesn't work\")", "C's wrong-code note")
+        await C.wait_for_timeout(300)
+        assert await C.evaluate("COH.VS.view") == "take", "a wrong code stays on the code screen"
+        await C.fill("#vsxcode", xcode.lower()); await C.press("#vsxcode", "Enter")
+        await until(C, "!!document.querySelector('[data-act=vshost]')", "C's versus menu")
+        print("C plays as", await C.evaluate("COH.VS.kit.name")); assert await C.evaluate("COH.VS.kit.name") == a_pub
+        await until(A, "document.querySelector('#vsst')&&document.querySelector('#vsst').textContent.includes('moved')", "A told it moved")
+        print("A sees:", await A.text_content("#vsst"))
+        assert await A.evaluate("COH.VS.kit") is None
+        await shot(C, "6-moved-here")
+        await C.click("[data-act=vsfriends]")
+        await until(C, "!!document.querySelector('.vsfr')", "C's friends list")
+        print("C's friends:", " ".join((await C.text_content(".wbody")).split()))
+        assert "Bo" in await C.text_content(".wbody"), "the friend's real name came along"
+        await C.click("[data-act=versus]"); await C.click("[data-act=vstop]")
+        await until(C, "!!document.querySelector('.vstop td')", "C's scoreboard")
+        print("C's place:", await C.text_content("#ov .note")); assert "0 won, 2 lost" in await C.text_content("#ov .note")
+        await C.click("[data-act=versus]")
+        await A.close(); A = C
+
         # ---- random match (same language pair): public names only, even between friends
         await B.click("[data-act=versus]")
         await A.evaluate("COH.S.from='es';COH.S.to='en';COH.showTitle()"); await A.click("[data-act=versus]")
@@ -223,8 +258,8 @@ def main():
     web = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=REPO))
     threading.Thread(target=web.serve_forever, daemon=True).start()
     port = free_port()
-    # both browsers share one address and the first match is quick, so the server's anti-farming rules are relaxed here
-    env = dict(os.environ, PORT=str(port), DB_FILE=os.path.join(tmp, "versus.db"), NODE_NO_WARNINGS="1", MIN_ROUND_MS="0", SAME_ADDRESS_COUNTS="1")
+    # the first match is quick, so the minimum round is off here (both browsers share one address, which counts normally)
+    env = dict(os.environ, PORT=str(port), DB_FILE=os.path.join(tmp, "versus.db"), NODE_NO_WARNINGS="1", MIN_ROUND_MS="0")
     srv = subprocess.Popen(["node", os.path.join(KIT, "server", "server.js")], env=env, stdout=subprocess.DEVNULL)
     try:
         time.sleep(0.8)

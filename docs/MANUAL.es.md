@@ -81,7 +81,9 @@ Dos jugadores, dos dispositivos, dos castillos. Cada uno defiende el suyo en sus
 
 **Cuando un rival se va.** Si tu rival se va o pierde la conexión a mitad del duelo, un sustituto toma su castillo y sigue al ritmo que llevaba, así que puedes terminar el duelo.
 
-**La clasificación.** **🏆 Scoreboard** muestra victorias, derrotas y duelos jugados de cada nombre de duelo del servidor, con tu puesto. Un duelo cuenta cuando los dos juegos coinciden en quién ganó. Un duelo contra un sustituto solo cuenta si ganas y tu rival se fue pasados los primeros 20 segundos; quien se fue se lleva la derrota.
+**La clasificación.** **🏆 Scoreboard** muestra victorias, derrotas y duelos jugados de cada nombre de duelo del servidor, con tu puesto. Un duelo cuenta cuando los dos juegos coinciden en quién ganó. Un duelo contra un sustituto solo cuenta si ganas y tu rival se fue pasados los primeros 20 segundos; quien se fue se lleva la derrota. Dos jugadores en la misma conexión a internet, como hermanos o compañeros de clase, cuentan como cualquier otro.
+
+**Pasar a otro dispositivo.** Tu jugador de duelo pertenece al perfil y al navegador donde lo creaste, pero puedes llevarlo a un móvil o una tableta nueva. En el dispositivo antiguo, abre el duelo y pulsa **📲 Move to another device**: aparece un código de 8 caracteres. En el nuevo, abre el duelo y pulsa **📥 I have a transfer code** (también está en la pantalla del nombre la primera vez), escribe el código y pulsa **Move here**. El dispositivo nuevo juega entonces con el mismo nombre de duelo, tus amigos, bloqueos y puntos, y recibe también los nombres reales de tus amigos directamente del antiguo. El dispositivo antiguo suelta ese jugador al momento y avisa de que se ha ido; la próxima vez que abra el duelo empezará con un nombre nuevo. El código sirve una vez, durante 10 minutos, y solo mientras el dispositivo antiguo lo sigue mostrando, así que deja esa pantalla abierta hasta terminar. No se lo enseñes a nadie más, porque quien lo escriba primero se queda con tu jugador de duelo. Tus rivales recientes se quedan en el dispositivo antiguo.
 
 ## Cómo se escribe cada idioma
 
